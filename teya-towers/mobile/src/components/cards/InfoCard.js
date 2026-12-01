@@ -1,12 +1,12 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import colors from '../../theme/colors';
 
-export function SectionTitle({ title, note }) {
+export function SectionTitle({ title, note, onPress }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, marginBottom: 12 }}>
       <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '800' }}>{title}</Text>
-      {note ? <Text style={{ color: colors.leaf, fontSize: 11, fontWeight: '700' }}>{note}</Text> : null}
+      {note ? <TouchableOpacity disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined}><Text style={{ color: colors.leaf, fontSize: 11, fontWeight: '700' }}>{note}</Text></TouchableOpacity> : null}
     </View>
   );
 }

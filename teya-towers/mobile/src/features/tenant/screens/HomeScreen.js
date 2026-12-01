@@ -22,9 +22,9 @@ function HomeIllustration() {
   );
 }
 
-function QuickAction({ icon, title, subtitle, color }) {
+function QuickAction({ icon, title, subtitle, color, onPress }) {
   return (
-    <TouchableOpacity accessibilityRole="button" style={{ width: '48%', flexGrow: 1, minHeight: 110, padding: 13, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+    <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ width: '48%', flexGrow: 1, minHeight: 110, padding: 13, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
       <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: color, alignItems: 'center', justifyContent: 'center', marginBottom: 9 }}><Text style={{ color: colors.forest, fontSize: 17, fontWeight: '800' }}>{icon}</Text></View>
       <Text style={{ color: colors.ink, fontSize: 12, fontWeight: '800' }}>{title}</Text>
       <Text style={{ color: colors.muted, fontSize: 10, marginTop: 3 }}>{subtitle}</Text>
@@ -32,11 +32,11 @@ function QuickAction({ icon, title, subtitle, color }) {
   );
 }
 
-export default function HomeScreen() {
+export default function HomeScreen({ navigation }) {
   return (
     <View style={page}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={content}>
-        <PageHeader eyebrow="TEYA TOWERS  ·  YOUR HOME" title={'A little home,\na lot of comfort.'} />
+        <PageHeader eyebrow="TEYA TOWERS  ·  YOUR HOME" title={'A little home,\na lot of comfort.'} onNotifications={() => navigation?.navigate('Notices')} />
         <View style={{ backgroundColor: colors.paleGold, borderRadius: 25, padding: 19, marginBottom: 25 }}>
           <View style={{ minHeight: 110, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View><Text style={{ color: colors.leaf, fontSize: 10, letterSpacing: 1, fontWeight: '800' }}>YOUR HOUSE</Text><Text style={{ color: colors.forest, fontSize: 45, fontWeight: '800', marginTop: 4 }}>GF</Text><Text style={{ color: colors.muted, fontSize: 11 }}>Ground Floor · First house</Text></View>
@@ -55,10 +55,10 @@ export default function HomeScreen() {
         </View>
         <SectionTitle title="Make yourself at home" note="" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 18 }}>
-          <QuickAction icon="↗" title="Pay rent" subtitle="Secure one-time payment" color={colors.paleGold} />
-          <QuickAction icon="⌁" title="Get help" subtitle="Raise a maintenance request" color={colors.paleSage} />
-          <QuickAction icon="▤" title="Receipts" subtitle="Your payment history" color={colors.paleClay} />
-          <QuickAction icon="✿" title="Community" subtitle="Tower announcements" color={colors.paleSage} />
+          <QuickAction icon="↗" title="Pay rent" subtitle="Secure one-time payment" color={colors.paleGold} onPress={() => navigation?.navigate('Bills')} />
+          <QuickAction icon="⌁" title="Get help" subtitle="Raise a maintenance request" color={colors.paleSage} onPress={() => navigation?.navigate('NewRequest')} />
+          <QuickAction icon="▤" title="Receipts" subtitle="Your payment history" color={colors.paleClay} onPress={() => navigation?.navigate('Payments')} />
+          <QuickAction icon="✿" title="Community" subtitle="Tower announcements" color={colors.paleSage} onPress={() => navigation?.navigate('Notices')} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.paleSage, borderRadius: 19, padding: 15 }}>
           <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.leaf, fontSize: 21 }}>☀</Text></View>

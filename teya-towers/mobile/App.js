@@ -1,27 +1,30 @@
 import React, { useState } from 'react';
-import { SafeAreaView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
-import TenantHomeScreen from './src/features/tenant/screens/HomeScreen';
-import AdminDashboardScreen from './src/features/admin/screens/AdminDashboardScreen';
-import OwnerDashboardScreen from './src/features/owner/screens/OwnerDashboardScreen';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import RootNavigator from './src/navigation/RootNavigator';
 import colors from './src/theme/colors';
 
 const roles = [
-  { id: 'tenant', label: 'Tenant', Screen: TenantHomeScreen },
-  { id: 'admin', label: 'Admin', Screen: AdminDashboardScreen },
-  { id: 'owner', label: 'Owner', Screen: OwnerDashboardScreen },
+  { id: 'tenant', label: 'Tenant' },
+  { id: 'admin', label: 'Admin' },
+  { id: 'owner', label: 'Owner' },
 ];
 
-export default function App() {
-  const [roleId, setRoleId] = useState('tenant');
-  const CurrentScreen = roles.find((role) => role.id === roleId).Screen;
+function SignInGate() {
+  return <View style={{ flex: 1, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center', padding: 28 }}><Text style={{ color: colors.forest, fontSize: 24, fontWeight: '800', textAlign: 'center' }}>Welcome to Teya Towers</Text><Text style={{ color: colors.muted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 10 }}>Secure sign-in will be connected in Phase 3. Role previews are available in development builds.</Text></View>;
+}
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.canvas} />
-      <View accessibilityLabel="Preview role selector" style={{ flexDirection: 'row', alignSelf: 'center', gap: 4, backgroundColor: '#ECE8DD', padding: 4, borderRadius: 24, marginTop: 7, marginBottom: 2 }}>
-        {roles.map((role) => <TouchableOpacity key={role.id} accessibilityRole="button" onPress={() => setRoleId(role.id)} style={{ paddingVertical: 8, paddingHorizontal: 17, borderRadius: 20, backgroundColor: roleId === role.id ? colors.forest : 'transparent' }}><Text style={{ color: roleId === role.id ? colors.white : colors.muted, fontSize: 11, fontWeight: '800' }}>{role.label}</Text></TouchableOpacity>)}
-      </View>
-      <CurrentScreen />
-    </SafeAreaView>
-  );
+function DevelopmentPreview() {
+  const [role, setRole] = useState('tenant');
+
+  return <>
+    <View style={{ flexDirection: 'row', alignSelf: 'center', gap: 4, backgroundColor: '#ECE8DD', padding: 4, borderRadius: 24, marginTop: 7, marginBottom: 2 }} accessibilityLabel="Development role preview">
+      {roles.map((item) => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected: role === item.id }} onPress={() => setRole(item.id)} style={{ paddingVertical: 8, paddingHorizontal: 17, borderRadius: 20, backgroundColor: role === item.id ? colors.forest : 'transparent' }}><Text style={{ color: role === item.id ? colors.white : colors.muted, fontSize: 11, fontWeight: '800' }}>{item.label}</Text></TouchableOpacity>)}
+    </View>
+    <RootNavigator role={role} />
+  </>;
+}
+
+export default function App() {
+  return <SafeAreaProvider><SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.canvas }}><StatusBar barStyle="dark-content" backgroundColor={colors.canvas} />{__DEV__ ? <DevelopmentPreview /> : <SignInGate />}</SafeAreaView></SafeAreaProvider>;
 }
