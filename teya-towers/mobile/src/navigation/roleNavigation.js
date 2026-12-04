@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AdminDashboardScreen from '../features/admin/screens/AdminDashboardScreen';
@@ -11,7 +11,11 @@ import colors from '../theme/colors';
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-const icons = { Dashboard: '⌂', Bills: '▤', Requests: '⌁', Payments: '↗', Profile: '○', Tenants: '♧', Finance: '₹', Notices: '✿', Property: '⌂', Overview: '◷' };
+const icons = { Dashboard: 'H', Bills: 'B', Requests: 'R', Payments: 'P', Profile: 'P', Tenants: 'T', Finance: 'F', Notices: 'N', Property: 'H', Overview: 'O' };
+
+function TabIcon({ routeName, color }) {
+  return <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{icons[routeName] || '?'}</Text></View>;
+}
 
 function RoleTabs({ role }) {
   const screens = {
@@ -37,17 +41,17 @@ function RoleTabs({ role }) {
     ],
   }[role];
 
-  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.forest, tabBarInactiveTintColor: '#92998F', tabBarLabelStyle: { fontSize: 9, fontWeight: '700', marginBottom: 4 }, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, height: 63, paddingTop: 7, paddingBottom: 4 }, tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 18, fontWeight: '700' }}>{icons[route.name] || '•'}</Text> })}>{screens.map(([name, component, initialParams]) => <Tab.Screen key={name} name={name} component={component} initialParams={initialParams} />)}</Tab.Navigator>;
+  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.forest, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { fontSize: 10, fontWeight: '500', marginBottom: 3 }, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, height: 58, paddingTop: 5, paddingBottom: 3 }, tabBarIcon: ({ color }) => <TabIcon routeName={route.name} color={color} /> })}>{screens.map(([name, component, initialParams]) => <Tab.Screen key={name} name={name} component={component} initialParams={initialParams} />)}</Tab.Navigator>;
 }
 
 export function TenantNavigator() {
-  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="TenantTabs">{() => <RoleTabs role="tenant" />}</Stack.Screen><Stack.Screen name="Notices" component={FeatureScreen} initialParams={{ screenKey: 'TenantNotices' }} /><Stack.Screen name="NewRequest" component={FeatureScreen} initialParams={{ screenKey: 'NewRequest' }} /></Stack.Navigator>;
+  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="TenantTabs">{() => <RoleTabs role="tenant" />}</Stack.Screen><Stack.Screen name="Notices" component={FeatureScreen} initialParams={{ screenKey: 'TenantNotices' }} /><Stack.Screen name="NewRequest" component={FeatureScreen} initialParams={{ screenKey: 'NewRequest' }} /><Stack.Screen name="MoveOutRequest" component={FeatureScreen} initialParams={{ screenKey: 'MoveOutRequest' }} /></Stack.Navigator>;
 }
 
 export function AdminNavigator() {
-  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="AdminTabs">{() => <RoleTabs role="admin" />}</Stack.Screen><Stack.Screen name="AssignTenant" component={FeatureScreen} initialParams={{ screenKey: 'AssignTenant' }} /><Stack.Screen name="CreateCharge" component={FeatureScreen} initialParams={{ screenKey: 'CreateCharge' }} /><Stack.Screen name="CreateNotice" component={FeatureScreen} initialParams={{ screenKey: 'CreateNotice' }} /><Stack.Screen name="TenantDetails" component={FeatureScreen} initialParams={{ screenKey: 'AdminTenants' }} /></Stack.Navigator>;
+  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="AdminTabs">{() => <RoleTabs role="admin" />}</Stack.Screen><Stack.Screen name="AssignTenant" component={FeatureScreen} initialParams={{ screenKey: 'AssignTenant' }} /><Stack.Screen name="CreateCharge" component={FeatureScreen} initialParams={{ screenKey: 'CreateCharge' }} /><Stack.Screen name="CreateNotice" component={FeatureScreen} initialParams={{ screenKey: 'CreateNotice' }} /><Stack.Screen name="ApproveMoveout" component={FeatureScreen} initialParams={{ screenKey: 'ApproveMoveout' }} /></Stack.Navigator>;
 }
 
 export function OwnerNavigator() {
-  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="OwnerTabs">{() => <RoleTabs role="owner" />}</Stack.Screen><Stack.Screen name="Notices" component={FeatureScreen} initialParams={{ screenKey: 'OwnerNotices' }} /><Stack.Screen name="HouseDetails" component={FeatureScreen} initialParams={{ screenKey: 'OwnerProperty' }} /><Stack.Screen name="AssignTenant" component={FeatureScreen} initialParams={{ screenKey: 'AssignTenant' }} /><Stack.Screen name="CreateCharge" component={FeatureScreen} initialParams={{ screenKey: 'CreateCharge' }} /><Stack.Screen name="ChangeRent" component={FeatureScreen} initialParams={{ screenKey: 'ChangeRent' }} /><Stack.Screen name="ApproveMoveout" component={FeatureScreen} initialParams={{ screenKey: 'ApproveMoveout' }} /><Stack.Screen name="IssueRefund" component={FeatureScreen} initialParams={{ screenKey: 'IssueRefund' }} /></Stack.Navigator>;
+  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="OwnerTabs">{() => <RoleTabs role="owner" />}</Stack.Screen><Stack.Screen name="AssignTenant" component={FeatureScreen} initialParams={{ screenKey: 'AssignTenant' }} /><Stack.Screen name="CreateCharge" component={FeatureScreen} initialParams={{ screenKey: 'CreateCharge' }} /><Stack.Screen name="ChangeRent" component={FeatureScreen} initialParams={{ screenKey: 'ChangeRent' }} /><Stack.Screen name="ApproveMoveout" component={FeatureScreen} initialParams={{ screenKey: 'ApproveMoveout' }} /><Stack.Screen name="IssueRefund" component={FeatureScreen} initialParams={{ screenKey: 'IssueRefund' }} /></Stack.Navigator>;
 }

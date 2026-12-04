@@ -1,124 +1,220 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import PageHeader from '../../../components/headers/PageHeader';
-import { EmptyState, ErrorState, LoadingState } from '../../../components/states/ScreenStates';
-import houses from '../../../constants/houseDetails';
+import { EmptyState } from '../../../components/states/ScreenStates';
+import { StatusPill } from '../../../components/cards/InfoCard';
+import { usePreviewData } from '../../../context/PreviewDataContext';
 import colors from '../../../theme/colors';
 
-const DEMO = {
-  TenantBills: { eyebrow: 'YOUR ACCOUNT', title: 'Monthly bills', items: [['Rent · December 2026', '₹18,500', 'Due 05/12/2026', 'Pending'], ['Maintenance · December 2026', '₹2,000', 'Due 05/12/2026', 'Paid']] },
-  TenantPayments: { eyebrow: 'YOUR ACCOUNT', title: 'Payment history', items: [['Rent · November 2026', '₹18,500', 'Paid 04/11/2026', 'Successful'], ['Maintenance · November 2026', '₹2,000', 'Paid 03/11/2026', 'Successful']] },
-  TenantRequests: { eyebrow: 'YOUR HOME', title: 'Maintenance requests', items: [] },
-  TenantNotices: { eyebrow: 'TEYA TOWERS', title: 'Notices & updates', items: [['Water conservation week', 'Let’s help reduce water use across the building.', '28/11/2026', 'Community'], ['Common area upkeep', 'The lobby will be refreshed this weekend.', '24/11/2026', 'Building']] },
-  TenantProfile: { eyebrow: 'YOUR ACCOUNT', title: 'Your profile', items: [['Name', 'Aarav Sharma'], ['House', 'GF · Ground Floor, first house'], ['Mobile', '+91 98765 43210'], ['Email', 'aarav@example.com']] },
-  AdminTenants: { eyebrow: 'ADMIN DESK', title: 'Tenant management', items: [['GF', 'Aarav Sharma · +91 98765 43210', 'Occupied'], ['GF2', 'Meera Nair · +91 98765 43211', 'Occupied'], ['FF1', 'Kabir Rao · +91 98765 43212', 'Occupied'], ['FF2', 'Available for assignment', 'Vacant'], ['SF2', 'Diya Shah · +91 98765 43214', 'Occupied']] },
-  AdminRequests: { eyebrow: 'ADMIN DESK', title: 'Maintenance requests', items: [['Tap leak in kitchen', 'GF · Submitted 29/11/2026', 'Open'], ['Hallway light not working', 'SF2 · Submitted 27/11/2026', 'In progress']] },
-  AdminFinance: { eyebrow: 'ADMIN DESK', title: 'Bills & payments', items: [['Rent collected', '₹61,000', 'December 2026'], ['Outstanding rent', '₹19,000', 'GF2 · 1 payment due'], ['Maintenance collected', '₹8,000', 'December 2026'], ['Maintenance expenditure', '₹3,250', 'December 2026']] },
-  AdminNotices: { eyebrow: 'ADMIN DESK', title: 'Notices', items: [['Water conservation week', 'Visible to all tenants', '28/11/2026'], ['Common area upkeep', 'Visible to all tenants', '24/11/2026']] },
-  OwnerProperty: { eyebrow: 'OWNER VIEW', title: 'Property details', items: houses.map((house) => [house.id, `${house.floor} · ${house.position}`, house.id === 'FF2' ? 'Vacant' : 'Occupied']) },
-  OwnerOverview: { eyebrow: 'OWNER VIEW', title: 'Maintenance & payments', items: [['Rent collected', '₹61,000', 'December 2026'], ['Rent outstanding', '₹19,000', 'GF2 · December 2026'], ['Maintenance collected', '₹8,000', 'December 2026'], ['Maintenance expenditure', '₹3,250', 'December 2026']] },
-  OwnerNotices: { eyebrow: 'OWNER VIEW', title: 'Notices', items: [['Move-out notice · SF2', 'Requested move-out: 28/12/2026', 'Submitted 28/11/2026'], ['Water conservation week', 'Building notice', '28/11/2026']] },
-};
-
 const FORM_META = {
-  NewRequest: ['YOUR HOME', 'New maintenance request'],
+  NewRequest: ['YOUR HOUSE', 'New maintenance request'],
+  MoveOutRequest: ['YOUR HOUSE', 'Request to move out'],
   AssignTenant: ['HOUSE MANAGEMENT', 'Assign a tenant'],
-  CreateCharge: ['BILLING', 'Generate a bill'],
+  CreateCharge: ['BILLING', 'Create a charge'],
   CreateNotice: ['ANNOUNCEMENTS', 'Create a notice'],
-  ChangeRent: ['HOUSE MANAGEMENT', 'Update house rent'],
-  ApproveMoveout: ['MOVE-OUT REQUEST', 'Review move-out'],
-  IssueRefund: ['PAYMENTS', 'Issue a refund'],
+  ChangeRent: ['HOUSE MANAGEMENT', 'Change house rent'],
+  ApproveMoveout: ['MOVE-OUT REQUESTS', 'Review request'],
+  IssueRefund: ['PAYMENTS', 'Prepare a refund'],
 };
 
-function Surface({ children, style }) {
-  return <View style={[{ backgroundColor: colors.surface, borderRadius: 17, borderWidth: 1, borderColor: colors.line, padding: 14, marginBottom: 9 }, style]}>{children}</View>;
+const formatMoney = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+
+function isValidIndianDate(value) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  if (!match) return false;
+  const [, dayText, monthText, yearText] = match;
+  const day = Number(dayText);
+  const month = Number(monthText);
+  const year = Number(yearText);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function isAtLeastThirtyDaysAway(value) {
+  if (!isValidIndianDate(value)) return false;
+  const [day, month, year] = value.split('/').map(Number);
+  const requestedDate = new Date(year, month - 1, day);
+  requestedDate.setHours(0, 0, 0, 0);
+  const earliest = new Date();
+  earliest.setHours(0, 0, 0, 0);
+  earliest.setDate(earliest.getDate() + 30);
+  return requestedDate >= earliest;
 }
 
 function ActionButton({ title, onPress, secondary = false }) {
-  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ backgroundColor: secondary ? colors.paleSage : colors.forest, paddingVertical: 12, paddingHorizontal: 15, borderRadius: 14, alignItems: 'center', marginTop: 10 }}><Text style={{ color: secondary ? colors.forest : colors.white, fontSize: 11, fontWeight: '800' }}>{title}</Text></TouchableOpacity>;
+  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ backgroundColor: secondary ? colors.surface : colors.forest, borderWidth: 1, borderColor: colors.forest, borderRadius: 6, paddingVertical: 10, paddingHorizontal: 12, marginTop: 9, alignItems: 'center' }}><Text style={{ color: secondary ? colors.forest : colors.white, fontSize: 12, fontWeight: '600' }}>{title}</Text></TouchableOpacity>;
+}
+
+function Card({ children }) {
+  return <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 13, marginBottom: 8 }}>{children}</View>;
+}
+
+function Field({ label, value, onChangeText, placeholder, keyboardType, multiline = false }) {
+  return <View style={{ marginTop: 10 }}><Text style={{ color: colors.muted, fontSize: 10, fontWeight: '600' }}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} keyboardType={keyboardType} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} style={{ minHeight: multiline ? 96 : 42, borderWidth: 1, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 9, color: colors.ink, fontSize: 12, marginTop: 5 }} /></View>;
+}
+
+function ChoiceRow({ label, items, selected, onSelect, disabledValues = [] }) {
+  return <View style={{ marginTop: 11 }}><Text style={{ color: colors.muted, fontSize: 10, fontWeight: '600' }}>{label}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{items.map((item) => { const disabled = disabledValues.includes(item.value); return <TouchableOpacity key={item.value} disabled={disabled} accessibilityState={{ selected: selected === item.value, disabled }} onPress={() => onSelect(item.value)} style={{ borderWidth: 1, borderColor: selected === item.value ? colors.forest : colors.line, backgroundColor: selected === item.value ? colors.paleSage : colors.surface, borderRadius: 5, paddingVertical: 7, paddingHorizontal: 9, opacity: disabled ? 0.45 : 1 }}><Text style={{ color: colors.ink, fontSize: 10 }}>{item.label}</Text></TouchableOpacity>; })}</View></View>;
 }
 
 export default function FeatureScreen({ route, navigation }) {
   const screenKey = route?.params?.screenKey || route?.name || 'TenantBills';
-  const config = DEMO[screenKey] || DEMO.TenantBills;
-  const [submitting, setSubmitting] = useState(false);
+  const {
+    houses: liveHouses, rentHistory, requests, charges, payments, expenses, notices, moveOuts, refunds,
+    addRequest, addMoveOut, resolveRequest, assignTenant, changeRent, addCharge, addNotice, reviewMoveOut, addRefund,
+  } = usePreviewData();
   const [description, setDescription] = useState('');
   const [mobile, setMobile] = useState('+91 ');
   const [amount, setAmount] = useState('');
-  const [houseId, setHouseId] = useState('GF');
+  const [houseId, setHouseId] = useState(screenKey === 'AssignTenant' ? 'FF2' : 'GF');
   const [error, setError] = useState('');
   const [noticeTitle, setNoticeTitle] = useState('');
   const [tenantName, setTenantName] = useState('');
   const [effectiveDate, setEffectiveDate] = useState('');
   const [requestCategory, setRequestCategory] = useState('Plumbing');
   const [chargeType, setChargeType] = useState('Rent');
-  const [requestResolved, setRequestResolved] = useState(false);
-  const [showErrorPreview, setShowErrorPreview] = useState(false);
+  const [requestedMoveOutDate, setRequestedMoveOutDate] = useState('');
+  const [selectedMoveOutId, setSelectedMoveOutId] = useState(route?.params?.moveOutId || '');
+  const [selectedPaymentId, setSelectedPaymentId] = useState(payments[0]?.id || '');
+  const [localNote, setLocalNote] = useState('');
 
-  const submit = (kind) => {
+  const pendingMoveOuts = moveOuts.filter((item) => item.status === 'Pending');
+  const selectedMoveOut = moveOuts.find((item) => item.id === (selectedMoveOutId || pendingMoveOuts[0]?.id));
+  const selectedPayment = payments.find((item) => item.id === selectedPaymentId);
+  const config = useMemo(() => {
+    const propertyRows = liveHouses.map((house) => ({ title: house.id, subtitle: `${house.floor} · ${house.position}`, amount: formatMoney(house.rent), status: house.occupancy, vacant: house.occupancy === 'Vacant' }));
+    const listForHouse = (list) => list.filter((item) => item.houseId === 'GF');
+    const rows = {
+      TenantBills: listForHouse(charges).map((item) => ({ title: item.description, subtitle: `Due ${item.dueDate || '—'}`, amount: formatMoney(item.amount), status: item.status })),
+      TenantPayments: listForHouse(payments).map((item) => ({ title: item.description, subtitle: `Paid ${item.paidAt}`, amount: formatMoney(item.amount), status: item.status })),
+      TenantRequests: listForHouse(requests).map((item) => ({ title: `${item.category} · ${item.description}`, subtitle: `Submitted ${item.createdAt}`, status: item.status })),
+      TenantNotices: notices.map((item) => ({ title: item.title, subtitle: item.message, status: item.date })),
+      TenantProfile: [{ title: 'Name', subtitle: 'Aarav Sharma' }, { title: 'House', subtitle: 'GF · Ground Floor, first house' }, { title: 'Mobile', subtitle: '+91 98765 43210' }, { title: 'Email', subtitle: 'aarav@example.com' }],
+      AdminTenants: propertyRows.map((house) => { const item = liveHouses.find((record) => record.id === house.title); return { ...house, subtitle: `${item.tenant || 'Available for assignment'} · ${item.mobile || 'No tenant assigned'}` }; }),
+      AdminRequests: requests.map((item) => ({ title: `${item.category} · ${item.description}`, subtitle: `${item.houseId} · ${item.createdAt}`, status: item.status, id: item.id })),
+      AdminFinance: [...charges.map((item) => ({ title: item.description, subtitle: `${item.houseId} · ${item.dueDate || 'No due date'}`, amount: formatMoney(item.amount), status: item.status })), ...payments.map((item) => ({ title: item.description, subtitle: `${item.houseId} · Paid ${item.paidAt}`, amount: formatMoney(item.amount), status: item.status })), ...expenses.map((item) => ({ title: item.description, subtitle: `${item.houseId} · ${item.date}`, amount: formatMoney(item.amount), status: 'Expenditure' }))],
+      AdminNotices: notices.map((item) => ({ title: item.title, subtitle: item.message, status: item.date })),
+      OwnerProperty: propertyRows,
+      OwnerOverview: [
+        { title: 'Rent collected', subtitle: 'Recorded payments', amount: formatMoney(payments.filter((item) => item.type === 'Rent').reduce((total, item) => total + item.amount, 0)) },
+        { title: 'Rent outstanding', subtitle: 'Pending rent charges', amount: formatMoney(charges.filter((item) => item.type === 'Rent' && item.status === 'Pending').reduce((total, item) => total + item.amount, 0)) },
+        { title: 'Maintenance collected', subtitle: 'Recorded payments', amount: formatMoney(payments.filter((item) => item.type === 'Maintenance').reduce((total, item) => total + item.amount, 0)) },
+        { title: 'Maintenance expenditure', subtitle: 'Recorded expenses', amount: formatMoney(expenses.filter((item) => item.type === 'Maintenance').reduce((total, item) => total + item.amount, 0)) },
+        { title: 'Rent history records', subtitle: `${rentHistory.length} rent entries recorded` },
+        { title: 'Charges and payments', subtitle: `${charges.length} charges · ${payments.length} payments` },
+        { title: 'Refunds', subtitle: `${refunds.length} refund drafts` },
+        ...moveOuts.map((item) => ({ title: `Move-out · ${item.houseId}`, subtitle: `${item.reason} · requested ${item.requestedDate}`, status: item.status, id: item.id })),
+      ],
+      OwnerNotices: notices.map((item) => ({ title: item.title, subtitle: item.message, status: item.date })),
+    };
+    const titles = {
+      TenantBills: ['YOUR ACCOUNT', 'Monthly bills'], TenantPayments: ['YOUR ACCOUNT', 'Payment history'], TenantRequests: ['YOUR HOUSE', 'Maintenance requests'], TenantNotices: ['TEYA TOWERS', 'Notices and announcements'], TenantProfile: ['YOUR ACCOUNT', 'Profile'],
+      AdminTenants: ['ADMIN', 'Tenant management'], AdminRequests: ['ADMIN', 'Maintenance requests'], AdminFinance: ['ADMIN', 'Bills and payments'], AdminNotices: ['ADMIN', 'Notices'],
+      OwnerProperty: ['OWNER', 'Property details'], OwnerOverview: ['OWNER', 'Maintenance and payments'], OwnerNotices: ['OWNER', 'Notices'],
+    };
+    return { eyebrow: titles[screenKey]?.[0] || 'TEYA TOWERS', title: titles[screenKey]?.[1] || 'Details', rows: rows[screenKey] || [] };
+  }, [screenKey, liveHouses, rentHistory, requests, charges, payments, expenses, notices, moveOuts, refunds]);
+
+  const isForm = Boolean(FORM_META[screenKey]);
+  const updateAction = (kind, options = {}) => {
     setError('');
-    if (kind === 'request' && description.trim().length < 10) return setError('Please describe the issue in at least 10 characters.');
-    if (kind === 'tenant' && tenantName.trim().length < 2) return setError('Enter the tenant’s name.');
-    if (kind === 'tenant' && !/^\+91\s?[6-9]\d{9}$/.test(mobile.replace(/\s/g, ''))) return setError('Enter a valid Indian mobile number starting with +91.');
-    if (['charge', 'rent', 'refund'].includes(kind) && (!Number.isFinite(Number(amount)) || Number(amount) <= 0)) return setError('Enter an amount greater than ₹0.');
-    if (kind === 'charge' && chargeType === 'Rent' && houseId === 'FF2') return setError('FF2 is vacant. A vacant house cannot receive tenant rent dues.');
-    if (kind === 'notice' && noticeTitle.trim().length < 4) return setError('Add a notice title with at least 4 characters.');
-    if (kind === 'notice' && description.trim().length < 10) return setError('Add a notice message with at least 10 characters.');
-    if (kind === 'refund' && description.trim().length < 5) return setError('Add a refund reason.');
-    if (kind === 'rent' && !/^\d{2}\/\d{2}\/\d{4}$/.test(effectiveDate)) return setError('Enter an effective date as DD/MM/YYYY.');
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      Alert.alert('Saved in preview', 'This is a local UI preview. Your information has not been sent to the server.');
-    }, 350);
+    setLocalNote('');
+    try {
+      if (kind === 'request') {
+        if (description.trim().length < 10) throw new Error('Describe the issue in at least 10 characters.');
+        addRequest({ houseId: 'GF', category: requestCategory, description: description.trim() });
+        setLocalNote('Request added to this device’s preview only.');
+        setDescription('');
+      } else if (kind === 'moveout') {
+        if (description.trim().length < 5) throw new Error('Enter a reason for moving out.');
+        if (!isAtLeastThirtyDaysAway(requestedMoveOutDate)) throw new Error('Choose a date at least 30 days from today, formatted DD/MM/YYYY.');
+        addMoveOut({ houseId: 'GF', requestedDate: requestedMoveOutDate, reason: description.trim() });
+        setLocalNote('Move-out request added to this device’s preview only.');
+        setDescription('');
+      } else if (kind === 'tenant') {
+        if (tenantName.trim().length < 2) throw new Error('Enter the tenant’s name.');
+        if (!/^\+91\s?[6-9]\d{9}$/.test(mobile.replace(/\s/g, ''))) throw new Error('Enter a valid Indian mobile number starting with +91.');
+        assignTenant({ houseId, tenant: tenantName.trim(), mobile: mobile.trim() });
+        setLocalNote(`Tenant assignment shown locally for ${houseId}. No server request was sent.`);
+        setTenantName('');
+      } else if (kind === 'charge') {
+        const parsedAmount = Number(amount);
+        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) throw new Error('Enter an amount greater than ₹0.');
+        addCharge({ houseId, type: chargeType, description: `${chargeType} · December 2026`, amount: parsedAmount, dueDate: '05/12/2026' });
+        setLocalNote('Charge added to this device’s preview only.');
+        setAmount('');
+      } else if (kind === 'notice') {
+        if (noticeTitle.trim().length < 4) throw new Error('Enter a title with at least 4 characters.');
+        if (description.trim().length < 10) throw new Error('Enter a notice message with at least 10 characters.');
+        addNotice({ title: noticeTitle.trim(), message: description.trim() });
+        setLocalNote('Notice added to this device’s preview only.');
+        setNoticeTitle('');
+        setDescription('');
+      } else if (kind === 'rent') {
+        const parsedAmount = Number(amount);
+        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) throw new Error('Enter an amount greater than ₹0.');
+        if (!isValidIndianDate(effectiveDate)) throw new Error('Enter a real effective date as DD/MM/YYYY.');
+        changeRent({ houseId, amount: parsedAmount, effectiveDate });
+        setLocalNote(`Rent history updated in this device’s preview for ${houseId}.`);
+        setAmount('');
+      } else if (kind === 'moveoutReview') {
+        if (!selectedMoveOut) throw new Error('There are no pending move-out requests.');
+        reviewMoveOut({ moveOutId: selectedMoveOut.id, approved: options.approved, note: description.trim() });
+        setLocalNote(`Request for ${selectedMoveOut.houseId} marked ${options.approved ? 'approved' : 'declined'} in this device’s preview.`);
+      } else if (kind === 'refund') {
+        const parsedAmount = Number(amount);
+        if (!selectedPayment) throw new Error('Choose a payment record.');
+        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > selectedPayment.amount) throw new Error('Enter a refund amount between ₹1 and the original payment amount.');
+        if (description.trim().length < 5) throw new Error('Enter a refund reason.');
+        addRefund({ paymentId: selectedPayment.id, houseId: selectedPayment.houseId, amount: parsedAmount, reason: description.trim() });
+        setLocalNote('Refund draft added locally. No refund was issued.');
+        setAmount('');
+        setDescription('');
+      }
+    } catch (caught) {
+      setError(caught.message || 'Unable to update this local preview.');
+    }
   };
 
-  const isForm = ['NewRequest', 'AssignTenant', 'CreateCharge', 'CreateNotice', 'ChangeRent', 'ApproveMoveout', 'IssueRefund'].includes(screenKey);
-
+  const back = navigation?.canGoBack() ? () => navigation.goBack() : undefined;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ paddingHorizontal: 21, paddingTop: 5, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
-      <PageHeader eyebrow={FORM_META[screenKey]?.[0] || config.eyebrow || 'TEYA TOWERS'} title={FORM_META[screenKey]?.[1] || config.title || 'Let’s take care of it.'} />
-      {isForm ? <>
-        <Surface>
-          {screenKey === 'NewRequest' ? <>
-            <Text style={label}>REQUEST TYPE</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8, marginBottom: 13 }}>{['Plumbing', 'Electrical', 'Appliance', 'Other'].map((category) => <TouchableOpacity key={category} onPress={() => setRequestCategory(category)} style={{ backgroundColor: requestCategory === category ? colors.forest : colors.paleSage, paddingVertical: 8, paddingHorizontal: 11, borderRadius: 13 }}><Text style={{ color: requestCategory === category ? colors.white : colors.forest, fontSize: 10, fontWeight: '800' }}>{category}</Text></TouchableOpacity>)}</View>
-            <Text style={label}>WHAT NEEDS ATTENTION?</Text>
-            <TextInput value={description} onChangeText={setDescription} placeholder="Describe the issue…" placeholderTextColor={colors.muted} multiline textAlignVertical="top" maxLength={500} style={inputStyle(true)} />
-            <Text style={hint}>Add a few details so the team can help faster.</Text>
-          </> : null}
-          {screenKey === 'AssignTenant' ? <>
-            <Text style={label}>HOUSE</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8, marginBottom: 16 }}>{houses.map((house) => <TouchableOpacity key={house.id} onPress={() => setHouseId(house.id)} style={{ backgroundColor: houseId === house.id ? colors.forest : colors.paleSage, paddingVertical: 8, paddingHorizontal: 13, borderRadius: 14 }}><Text style={{ color: houseId === house.id ? colors.white : colors.forest, fontSize: 11, fontWeight: '800' }}>{house.id}</Text></TouchableOpacity>)}</View>
-            <Text style={label}>TENANT NAME</Text><TextInput value={tenantName} onChangeText={setTenantName} placeholder="Full name" style={inputStyle(false)} />
-            <Text style={label}>TENANT MOBILE</Text><TextInput value={mobile} onChangeText={setMobile} keyboardType="phone-pad" placeholder="+91 98765 43210" style={inputStyle(false)} />
-          </> : null}
-          {screenKey === 'CreateCharge' ? <><Text style={label}>HOUSE · {houseId}</Text><View style={{ flexDirection: 'row', gap: 7, marginVertical: 9 }}>{houses.map((house) => <TouchableOpacity key={house.id} onPress={() => setHouseId(house.id)} style={{ backgroundColor: houseId === house.id ? colors.forest : colors.paleSage, padding: 8, borderRadius: 11 }}><Text style={{ color: houseId === house.id ? colors.white : colors.forest, fontSize: 10, fontWeight: '800' }}>{house.id}</Text></TouchableOpacity>)}</View><Text style={label}>CHARGE TYPE</Text><View style={{ flexDirection: 'row', gap: 7, marginVertical: 9 }}>{['Rent', 'Maintenance', 'Other'].map((type) => <TouchableOpacity key={type} onPress={() => setChargeType(type)} style={{ backgroundColor: chargeType === type ? colors.forest : colors.paleSage, padding: 8, borderRadius: 11 }}><Text style={{ color: chargeType === type ? colors.white : colors.forest, fontSize: 10, fontWeight: '800' }}>{type}</Text></TouchableOpacity>)}</View><Text style={label}>AMOUNT (₹)</Text><TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" style={inputStyle(false)} /><Text style={hint}>A vacant house stays visible but does not get tenant rent dues. Backend validation remains authoritative.</Text></> : null}
-          {screenKey === 'CreateNotice' ? <><Text style={label}>NOTICE TITLE</Text><TextInput value={noticeTitle} onChangeText={setNoticeTitle} placeholder="e.g. Building water maintenance" style={inputStyle(false)} /><Text style={label}>MESSAGE</Text><TextInput value={description} onChangeText={setDescription} placeholder="Write a clear message for residents…" multiline textAlignVertical="top" style={inputStyle(true)} /></> : null}
-          {screenKey === 'ChangeRent' ? <><Text style={label}>HOUSE · {houseId}</Text><View style={{ flexDirection: 'row', gap: 7, marginVertical: 9 }}>{houses.map((house) => <TouchableOpacity key={house.id} onPress={() => setHouseId(house.id)} style={{ backgroundColor: houseId === house.id ? colors.forest : colors.paleSage, padding: 8, borderRadius: 11 }}><Text style={{ color: houseId === house.id ? colors.white : colors.forest, fontSize: 10, fontWeight: '800' }}>{house.id}</Text></TouchableOpacity>)}</View><Text style={label}>NEW MONTHLY RENT (₹)</Text><TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" style={inputStyle(false)} /><Text style={label}>EFFECTIVE FROM (DD/MM/YYYY)</Text><TextInput value={effectiveDate} onChangeText={setEffectiveDate} placeholder="01/01/2027" keyboardType="numbers-and-punctuation" style={inputStyle(false)} /></> : null}
-          {screenKey === 'ApproveMoveout' ? <><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '800' }}>Move-out request · SF2</Text><Text style={hint}>Requested date: 28/12/2026 · Reason: Relocating for work</Text><Text style={label}>REVIEW NOTE</Text><TextInput value={description} onChangeText={setDescription} placeholder="Optional note for the tenant" multiline style={inputStyle(true)} /></> : null}
-          {screenKey === 'IssueRefund' ? <><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '800' }}>Refund payment · GF</Text><Text style={hint}>Payment reference: demo only</Text><Text style={label}>REFUND AMOUNT (₹)</Text><TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" style={inputStyle(false)} /><Text style={label}>REASON</Text><TextInput value={description} onChangeText={setDescription} placeholder="Add a refund reason" style={inputStyle(false)} /></> : null}
-          {error ? <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 11, marginTop: 11 }}>{error}</Text> : null}
-          {submitting ? <LoadingState label="Saving in preview…" /> : <ActionButton title={screenKey === 'ApproveMoveout' ? 'Approve move-out' : screenKey === 'IssueRefund' ? 'Review refund' : 'Continue'} onPress={() => submit(screenKey === 'NewRequest' ? 'request' : screenKey === 'AssignTenant' ? 'tenant' : screenKey === 'CreateCharge' ? 'charge' : screenKey === 'CreateNotice' ? 'notice' : screenKey === 'ChangeRent' ? 'rent' : screenKey === 'IssueRefund' ? 'refund' : 'moveout')} />}
-        </Surface>
-      </> : config.items?.length ? config.items.map((item, index) => (
-        <Surface key={`${item[0]}-${index}`}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-            <View style={{ flex: 1 }}><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '800' }}>{item[0]}</Text><Text style={{ color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 5 }}>{item[2] || ''}</Text>{item[3] ? <Text style={{ color: colors.leaf, fontSize: 10, fontWeight: '800', marginTop: 6 }}>{item[3]}</Text> : null}</View>
-            {item[1] ? <Text style={{ color: colors.forest, fontSize: 13, fontWeight: '800' }}>{item[1]}</Text> : null}
-          </View>
-          {screenKey === 'AdminRequests' && index === 0 ? <ActionButton title={requestResolved ? 'Resolved in preview' : 'Mark as resolved'} secondary onPress={() => setRequestResolved(true)} /> : null}
-          {screenKey === 'TenantBills' && index === 0 ? <ActionButton title="Pay this bill" onPress={() => Alert.alert('Payment preview', 'Cashfree checkout will be connected in Phase 3.')} /> : null}
-        </Surface>
-      )) : <EmptyState title="Nothing here yet" body="When there’s an update, you’ll find it here." />}
-      {['TenantRequests', 'AdminTenants', 'AdminFinance', 'AdminNotices'].includes(screenKey) ? <ActionButton title={screenKey === 'TenantRequests' ? 'New maintenance request' : screenKey === 'AdminTenants' ? 'Assign a tenant' : screenKey === 'AdminFinance' ? 'Create a charge' : 'Write a notice'} onPress={() => navigation?.navigate(screenKey === 'TenantRequests' ? 'NewRequest' : screenKey === 'AdminTenants' ? 'AssignTenant' : screenKey === 'AdminFinance' ? 'CreateCharge' : 'CreateNotice')} /> : null}
-      {screenKey === 'OwnerOverview' ? <View style={{ marginTop: 4 }}><ActionButton title="Assign a tenant" onPress={() => navigation?.navigate('AssignTenant')} /><ActionButton title="Change house rent" secondary onPress={() => navigation?.navigate('ChangeRent')} /><ActionButton title="Create a charge" secondary onPress={() => navigation?.navigate('CreateCharge')} /><ActionButton title="Review move-out request" secondary onPress={() => navigation?.navigate('ApproveMoveout')} /><ActionButton title="Issue a refund" secondary onPress={() => navigation?.navigate('IssueRefund')} /></View> : null}
-      <ActionButton title={showErrorPreview ? 'Hide error preview' : 'Preview error state'} secondary onPress={() => setShowErrorPreview(!showErrorPreview)} />
-      {showErrorPreview ? <View style={{ marginTop: 11 }}><ErrorState onRetry={() => setShowErrorPreview(false)} /></View> : null}
+    <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <PageHeader eyebrow={FORM_META[screenKey]?.[0] || config.eyebrow} title={FORM_META[screenKey]?.[1] || config.title} onBack={back} />
+      {screenKey === 'TenantProfile' ? <Card><Text style={rowTitle}>Aarav Sharma</Text><Text style={rowSub}>Resident · GF</Text></Card> : null}
+      {isForm ? <FormFields {...{ screenKey, houses: liveHouses, requests: pendingMoveOuts, payments, selectedMoveOut, selectedMoveOutId, setSelectedMoveOutId, selectedPaymentId, setSelectedPaymentId, houseId, setHouseId, tenantName, setTenantName, mobile, setMobile, amount, setAmount, description, setDescription, requestCategory, setRequestCategory, chargeType, setChargeType, noticeTitle, setNoticeTitle, effectiveDate, setEffectiveDate, requestedMoveOutDate, setRequestedMoveOutDate, error, localNote, onSubmit: updateAction }} /> : <ListContent {...{ screenKey, rows: config.rows, navigation, resolveRequest, onMoveOut: (id) => navigation?.navigate('ApproveMoveout', { moveOutId: id }) }} />}
+      {!isForm && ['TenantRequests', 'AdminTenants', 'AdminFinance', 'AdminNotices'].includes(screenKey) ? <ActionButton title={screenKey === 'TenantRequests' ? 'New maintenance request' : screenKey === 'AdminTenants' ? 'Assign tenant' : screenKey === 'AdminFinance' ? 'Create charge' : 'Create notice'} onPress={() => navigation?.navigate(screenKey === 'TenantRequests' ? 'NewRequest' : screenKey === 'AdminTenants' ? 'AssignTenant' : screenKey === 'AdminFinance' ? 'CreateCharge' : 'CreateNotice')} /> : null}
+      {!isForm && ['TenantRequests', 'TenantProfile'].includes(screenKey) ? <ActionButton secondary title="Request to move out" onPress={() => navigation?.navigate('MoveOutRequest')} /> : null}
+      {!isForm && screenKey === 'OwnerOverview' ? <View style={{ marginTop: 12, gap: 7 }}><ActionButton title="Assign tenant" onPress={() => navigation?.navigate('AssignTenant')} /><ActionButton title="Change house rent" onPress={() => navigation?.navigate('ChangeRent')} /><ActionButton title="Create charge" onPress={() => navigation?.navigate('CreateCharge')} /><ActionButton title="Review move-out requests" onPress={() => navigation?.navigate('ApproveMoveout')} /><ActionButton title="Prepare refund" onPress={() => navigation?.navigate('IssueRefund')} /></View> : null}
     </ScrollView>
   );
 }
 
-const label = { color: colors.muted, fontSize: 9, letterSpacing: 0.8, fontWeight: '800', marginTop: 6 };
-const hint = { color: colors.muted, fontSize: 10, marginTop: 7 };
-const inputStyle = (multiline) => ({ backgroundColor: colors.canvas, borderWidth: 1, borderColor: colors.line, borderRadius: 13, minHeight: multiline ? 110 : 46, paddingHorizontal: 12, paddingVertical: 11, color: colors.ink, fontSize: 12, marginTop: 8, marginBottom: 13 });
+function FormFields(props) {
+  const { screenKey, houses, requests, payments, selectedMoveOut, selectedMoveOutId, setSelectedMoveOutId, selectedPaymentId, setSelectedPaymentId, houseId, setHouseId, tenantName, setTenantName, mobile, setMobile, amount, setAmount, description, setDescription, requestCategory, setRequestCategory, chargeType, setChargeType, noticeTitle, setNoticeTitle, effectiveDate, setEffectiveDate, requestedMoveOutDate, setRequestedMoveOutDate, error, localNote, onSubmit } = props;
+  const vacantHouseIds = houses.filter((house) => house.occupancy === 'Vacant').map((house) => house.id);
+  return <Card>
+    {screenKey === 'NewRequest' ? <><ChoiceRow label="REQUEST TYPE" selected={requestCategory} onSelect={setRequestCategory} items={['Plumbing', 'Electrical', 'Appliance', 'Other'].map((value) => ({ value, label: value }))} /><Field label="ISSUE DESCRIPTION" value={description} onChangeText={setDescription} placeholder="Describe what needs attention" multiline /></> : null}
+    {screenKey === 'MoveOutRequest' ? <><Field label="REASON FOR MOVING OUT" value={description} onChangeText={setDescription} placeholder="Required" multiline /><Field label="REQUESTED MOVE-OUT DATE (DD/MM/YYYY)" value={requestedMoveOutDate} onChangeText={setRequestedMoveOutDate} placeholder="02/01/2027" keyboardType="numbers-and-punctuation" /><Text style={rowSub}>At least 30 days’ notice is required. Local preview only.</Text></> : null}
+    {screenKey === 'AssignTenant' ? <><ChoiceRow label="VACANT HOUSE" selected={houseId} onSelect={setHouseId} items={houses.map((house) => ({ value: house.id, label: `${house.id} · ${house.occupancy.toLowerCase()}` }))} disabledValues={houses.filter((house) => house.occupancy !== 'Vacant').map((house) => house.id)} /><Field label="TENANT NAME" value={tenantName} onChangeText={setTenantName} placeholder="Full name" /><Field label="MOBILE NUMBER" value={mobile} onChangeText={setMobile} placeholder="+91 98765 43210" keyboardType="phone-pad" /></> : null}
+    {screenKey === 'CreateCharge' ? <><ChoiceRow label="HOUSE" selected={houseId} onSelect={setHouseId} items={houses.map((house) => ({ value: house.id, label: house.id }))} /><ChoiceRow label="CHARGE TYPE" selected={chargeType} onSelect={setChargeType} items={['Rent', 'Maintenance', 'Other'].map((value) => ({ value, label: value }))} /><Field label="AMOUNT (₹)" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" /><Text style={rowSub}>Rent charges cannot be added to a vacant house.</Text></> : null}
+    {screenKey === 'CreateNotice' ? <><Field label="TITLE" value={noticeTitle} onChangeText={setNoticeTitle} placeholder="Notice title" /><Field label="MESSAGE" value={description} onChangeText={setDescription} placeholder="Message for residents" multiline /></> : null}
+    {screenKey === 'ChangeRent' ? <><ChoiceRow label="HOUSE" selected={houseId} onSelect={setHouseId} items={houses.map((house) => ({ value: house.id, label: house.id }))} /><Field label="NEW MONTHLY RENT (₹)" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" /><Field label="EFFECTIVE DATE (DD/MM/YYYY)" value={effectiveDate} onChangeText={setEffectiveDate} placeholder="01/01/2027" keyboardType="numbers-and-punctuation" /></> : null}
+    {screenKey === 'ApproveMoveout' ? <><ChoiceRow label="PENDING REQUEST" selected={selectedMoveOutId || selectedMoveOut?.id} onSelect={setSelectedMoveOutId} items={requests.map((item) => ({ value: item.id, label: `${item.houseId} · ${item.requestedDate}` }))} /><Text style={rowSub}>{selectedMoveOut?.reason || 'No pending request selected.'}</Text><Field label="REVIEW NOTE" value={description} onChangeText={setDescription} placeholder="Optional note" multiline /><View style={{ flexDirection: 'row', gap: 8 }}><ActionButton title="Approve" onPress={() => onSubmit('moveoutReview', { approved: true })} /><ActionButton title="Decline" secondary onPress={() => onSubmit('moveoutReview', { approved: false })} /></View></> : null}
+    {screenKey === 'IssueRefund' ? <><ChoiceRow label="PAYMENT" selected={selectedPaymentId} onSelect={setSelectedPaymentId} items={payments.map((item) => ({ value: item.id, label: `${item.houseId} · ${item.description} · ${formatMoney(item.amount)}` }))} /><Field label="REFUND AMOUNT (₹)" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" /><Field label="REASON" value={description} onChangeText={setDescription} placeholder="Required" multiline /><Text style={rowSub}>This creates a local refund draft only. No refund is sent.</Text></> : null}
+    {screenKey !== 'ApproveMoveout' ? <ActionButton title={screenKey === 'IssueRefund' ? 'Save refund draft locally' : 'Save to local preview'} onPress={() => onSubmit(screenKey === 'NewRequest' ? 'request' : screenKey === 'MoveOutRequest' ? 'moveout' : screenKey === 'AssignTenant' ? 'tenant' : screenKey === 'CreateCharge' ? 'charge' : screenKey === 'CreateNotice' ? 'notice' : screenKey === 'ChangeRent' ? 'rent' : 'refund')} /> : null}
+    {error ? <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 11, marginTop: 10 }}>{error}</Text> : null}
+    {localNote ? <Text accessibilityRole="status" style={{ color: colors.forest, fontSize: 11, marginTop: 10 }}>{localNote}</Text> : null}
+  </Card>;
+}
+
+function ListContent({ screenKey, rows, navigation, resolveRequest, onMoveOut }) {
+  if (!rows.length) return <EmptyState title="Nothing to show yet" body="New records will appear here when they are added." actionLabel={screenKey === 'TenantRequests' ? 'Create maintenance request' : undefined} onAction={() => navigation?.navigate('NewRequest')} />;
+  return <>{rows.map((row) => <Card key={row.id || `${row.title}-${row.subtitle}`}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}><View style={{ flex: 1 }}><Text style={rowTitle}>{row.title}</Text>{row.subtitle ? <Text style={rowSub}>{row.subtitle}</Text> : null}</View>{row.amount ? <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '700' }}>{row.amount}</Text> : null}</View>
+    {row.status ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><StatusPill vacant={row.vacant || ['Pending', 'Open', 'Vacant'].includes(row.status)}>{row.status}</StatusPill>{screenKey === 'AdminRequests' && row.status !== 'Resolved' ? <TouchableOpacity onPress={() => resolveRequest(row.id)}><Text style={{ color: colors.forest, fontSize: 11, fontWeight: '600' }}>Mark resolved</Text></TouchableOpacity> : null}{screenKey === 'OwnerOverview' && row.id?.startsWith('moveout') && row.status === 'Pending' ? <TouchableOpacity onPress={() => onMoveOut(row.id)}><Text style={{ color: colors.forest, fontSize: 11, fontWeight: '600' }}>Review</Text></TouchableOpacity> : null}</View> : null}
+    {screenKey === 'TenantBills' && row.status === 'Pending' && row.title.toLowerCase().includes('rent') ? <ActionButton secondary title="Payment unavailable in this preview" onPress={() => Alert.alert('Payment not connected', 'No payment was started. Cashfree will be integrated in Phase 3.')} /> : null}
+  </Card>)}</>;
+}
+
+const rowTitle = { color: colors.ink, fontSize: 12, fontWeight: '700' };
+const rowSub = { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 };

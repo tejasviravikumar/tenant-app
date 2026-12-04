@@ -2,43 +2,45 @@ import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import PageHeader from '../../../components/headers/PageHeader';
 import { SectionTitle, StatusPill } from '../../../components/cards/InfoCard';
-import houses from '../../../constants/houseDetails';
+import { usePreviewData } from '../../../context/PreviewDataContext';
 import colors from '../../../theme/colors';
 
+function Metric({ label, value }) {
+  return <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 12 }}><Text style={{ color: colors.muted, fontSize: 10 }}>{label}</Text><Text style={{ color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 7 }}>{value}</Text></View>;
+}
+
 export default function OwnerDashboardScreen({ navigation }) {
+  const { houses, moveOuts, payments, expenses } = usePreviewData();
+  const rentSet = houses.reduce((total, house) => total + house.rent, 0);
+  const outstanding = houses.find((house) => house.id === 'GF2')?.rent || 0;
+  const occupiedRent = houses.filter((house) => house.occupancy === 'Occupied').reduce((total, house) => total + house.rent, 0);
+  const collected = Math.max(0, occupiedRent - outstanding);
+  const pendingMoveOuts = moveOuts.filter((item) => item.status === 'Pending');
+  const maintenanceCollected = payments.filter((item) => item.type === 'Maintenance').reduce((total, item) => total + item.amount, 0);
+  const maintenanceSpent = expenses.filter((item) => item.type === 'Maintenance').reduce((total, item) => total + item.amount, 0);
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ paddingHorizontal: 21, paddingTop: 5, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
-      <PageHeader eyebrow="TEYA TOWERS  ·  OWNER VIEW" title={'Good morning,\nlet’s take a look.'} onNotifications={() => navigation?.navigate('Notices')} />
-      <View style={{ backgroundColor: colors.forest, borderRadius: 24, padding: 20, minHeight: 155, flexDirection: 'row', alignItems: 'center', marginBottom: 23 }}>
-        <View style={{ flex: 1 }}><Text style={{ color: '#C7D9C5', fontSize: 10, letterSpacing: 1, fontWeight: '800' }}>YOUR BUILDING</Text><Text style={{ color: colors.white, fontSize: 23, lineHeight: 28, fontWeight: '800', marginTop: 10 }}>Five homes.{ '\n' }One happy community.</Text><Text style={{ color: '#D1DFD1', fontSize: 10, marginTop: 7 }}>A clear view of how things are going.</Text></View>
-        <View style={{ width: 73, height: 73, borderRadius: 27, backgroundColor: '#527657', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] }}><Text style={{ color: '#D8E7BD', fontSize: 43 }}>✳</Text></View>
-      </View>
-      <SectionTitle title="The homes" note="All 5 tenant houses" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
-        {houses.map((house, index) => {
-          const vacant = house.id === 'FF2';
-          return <View key={house.id} style={{ width: '18%', flexGrow: 1, paddingVertical: 11, paddingHorizontal: 7, alignItems: 'center', borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
-            <View style={{ width: 29, height: 29, borderRadius: 11, backgroundColor: vacant ? colors.paleGold : colors.paleSage, alignItems: 'center', justifyContent: 'center', marginBottom: 7 }}><Text style={{ color: colors.forest, fontSize: 10, fontWeight: '800' }}>{house.id}</Text></View>
-            <Text style={{ color: colors.ink, fontSize: 11, fontWeight: '800' }}>{house.id}</Text>
-            <Text style={{ color: colors.muted, fontSize: 8, marginTop: 4 }}>{vacant ? 'Vacant' : 'Occupied'}</Text>
-            <View style={{ width: '90%', height: 3, borderRadius: 3, backgroundColor: vacant ? colors.marigold : colors.leaf, marginTop: 8 }} />
-          </View>;
-        })}
-      </View>
-      <SectionTitle title="This month" note="DECEMBER 2026" />
-      <View style={{ flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 19, padding: 16, marginBottom: 22, borderWidth: 1, borderColor: colors.line }}>
-        <View style={{ flex: 1 }}><Text style={{ color: colors.muted, fontSize: 9, letterSpacing: 0.7, fontWeight: '800' }}>RENT COLLECTED</Text><Text style={{ color: colors.ink, fontSize: 20, fontWeight: '800', marginTop: 8 }}>₹61,000</Text><Text style={{ color: colors.muted, fontSize: 9, marginTop: 4 }}>4 occupied houses</Text></View>
-        <View style={{ width: 1, backgroundColor: colors.line, marginHorizontal: 13 }} />
-        <View style={{ flex: 1 }}><Text style={{ color: colors.muted, fontSize: 9, letterSpacing: 0.7, fontWeight: '800' }}>OUTSTANDING</Text><Text style={{ color: colors.ink, fontSize: 20, fontWeight: '800', marginTop: 8 }}>₹19,000</Text><Text style={{ color: colors.muted, fontSize: 9, marginTop: 4 }}>GF2 · 1 payment due</Text></View>
-      </View>
-      <SectionTitle title="A little heads-up" note="1 upcoming move-out" />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 14, borderRadius: 18, backgroundColor: colors.paleClay, marginBottom: 15 }}>
-        <View style={{ width: 44, height: 48, borderRadius: 13, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.ink, fontSize: 17, fontWeight: '800' }}>28</Text><Text style={{ color: colors.muted, fontSize: 8, fontWeight: '800' }}>DEC</Text></View>
-        <View style={{ flex: 1 }}><Text style={{ color: colors.ink, fontSize: 11, fontWeight: '800' }}>A home may soon be available</Text><Text style={{ color: colors.muted, fontSize: 9, marginTop: 4 }}>SF2 · Planned move-out · 28/12/2026</Text></View><Text style={{ color: colors.leaf, fontSize: 24 }}>›</Text>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[['＋', 'Add charge', 'CreateCharge'], ['↗', 'View reports', 'Overview'], ['⌂', 'Manage houses', 'Property']].map(([icon, label, route]) => <TouchableOpacity key={label} onPress={() => navigation?.navigate(route)} style={{ flex: 1, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 15, paddingVertical: 12, borderWidth: 1, borderColor: colors.line }}><Text style={{ color: colors.leaf, fontSize: 18, fontWeight: '800' }}>{icon}</Text><Text style={{ color: colors.ink, fontSize: 9, fontWeight: '700', marginTop: 4 }}>{label}</Text></TouchableOpacity>)}
+    <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+      <PageHeader eyebrow="TEYA TOWERS · OWNER" title="Property overview" onNotifications={() => navigation?.navigate('Notices')} />
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 17 }}><Metric label="HOUSES" value={`${houses.length} total · ${houses.filter((house) => house.occupancy === 'Vacant').length} vacant`} /><Metric label="MONTHLY RENT SET" value={`₹${rentSet.toLocaleString('en-IN')}`} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 19 }}><Metric label="COLLECTED" value={`₹${collected.toLocaleString('en-IN')}`} /><Metric label="OUTSTANDING" value={`₹${outstanding.toLocaleString('en-IN')}`} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 19 }}><Metric label="MAINTENANCE COLLECTED" value={`₹${maintenanceCollected.toLocaleString('en-IN')}`} /><Metric label="MAINTENANCE SPENT" value={`₹${maintenanceSpent.toLocaleString('en-IN')}`} /></View>
+      <SectionTitle title="House occupancy" note="Property" onPress={() => navigation?.navigate('Property')} />
+      {houses.map((house) => <TouchableOpacity key={house.id} onPress={() => navigation?.navigate('Property')} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}><View style={{ flex: 1 }}><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '700' }}>{house.id}</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{house.tenant || 'Available'} · ₹{house.rent.toLocaleString('en-IN')} / month</Text></View><StatusPill vacant={house.occupancy === 'Vacant'}>{house.occupancy}</StatusPill></TouchableOpacity>)}
+      <SectionTitle title="Upcoming move-outs" note={`${pendingMoveOuts.length} pending`} />
+      {pendingMoveOuts.length ? pendingMoveOuts.map((item) => <TouchableOpacity key={item.id} onPress={() => navigation?.navigate('Overview')} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 12, marginBottom: 8 }}><Text style={{ color: colors.ink, fontSize: 12, fontWeight: '700' }}>{item.houseId} · {item.requestedDate}</Text><Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>{item.reason}</Text></TouchableOpacity>) : <Text style={{ color: colors.muted, fontSize: 11, marginVertical: 10 }}>No pending move-outs.</Text>}
+      <SectionTitle title="Property actions" />
+      <View style={{ gap: 8 }}>
+        <Action label="Assign a tenant" onPress={() => navigation?.navigate('AssignTenant')} />
+        <Action label="Change house rent" onPress={() => navigation?.navigate('ChangeRent')} />
+        <Action label="Create a charge" onPress={() => navigation?.navigate('CreateCharge')} />
+        <Action label="Review move-out requests" onPress={() => navigation?.navigate('Overview')} />
+        <Action label="Review refunds" onPress={() => navigation?.navigate('IssueRefund')} />
       </View>
     </ScrollView>
   );
+}
+
+function Action({ label, onPress }) {
+  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 13 }}><Text style={{ color: colors.forest, fontSize: 12, fontWeight: '600' }}>{label}  ›</Text></TouchableOpacity>;
 }

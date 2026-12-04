@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import RootNavigator from './src/navigation/RootNavigator';
+import { PreviewDataProvider } from './src/context/PreviewDataContext';
 import colors from './src/theme/colors';
 
 const roles = [
@@ -17,12 +18,9 @@ function SignInGate() {
 function DevelopmentPreview() {
   const [role, setRole] = useState('tenant');
 
-  return <>
-    <View style={{ flexDirection: 'row', alignSelf: 'center', gap: 4, backgroundColor: '#ECE8DD', padding: 4, borderRadius: 24, marginTop: 7, marginBottom: 2 }} accessibilityLabel="Development role preview">
-      {roles.map((item) => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected: role === item.id }} onPress={() => setRole(item.id)} style={{ paddingVertical: 8, paddingHorizontal: 17, borderRadius: 20, backgroundColor: role === item.id ? colors.forest : 'transparent' }}><Text style={{ color: role === item.id ? colors.white : colors.muted, fontSize: 11, fontWeight: '800' }}>{item.label}</Text></TouchableOpacity>)}
-    </View>
-    <RootNavigator role={role} />
-  </>;
+  return <PreviewDataProvider><View style={{ flexDirection: 'row', alignSelf: 'center', gap: 8, paddingVertical: 7, marginBottom: 2 }} accessibilityLabel="Development role preview">
+    {roles.map((item) => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected: role === item.id }} onPress={() => setRole(item.id)} style={{ paddingVertical: 7, paddingHorizontal: 12, borderBottomWidth: role === item.id ? 2 : 0, borderBottomColor: colors.forest }}><Text style={{ color: role === item.id ? colors.forest : colors.muted, fontSize: 12, fontWeight: role === item.id ? '700' : '500' }}>{item.label}</Text></TouchableOpacity>)}
+  </View><RootNavigator role={role} /></PreviewDataProvider>;
 }
 
 export default function App() {
