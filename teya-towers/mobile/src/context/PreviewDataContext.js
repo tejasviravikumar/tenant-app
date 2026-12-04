@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
+import { DEFAULT_TENANT_HOUSE_ID } from '../constants/houseDetails';
 
 const PreviewDataContext = createContext(null);
 
 const initialHouses = [
-  { id: 'GF', floor: 'Ground Floor', position: 'First house', rent: 18500, tenant: 'Aarav Sharma', mobile: '+91 98765 43210', occupancy: 'Occupied' },
+  { id: DEFAULT_TENANT_HOUSE_ID, floor: 'Ground Floor', position: 'First house', rent: 18500, tenant: 'Aarav Sharma', mobile: '+91 98765 43210', occupancy: 'Occupied' },
   { id: 'GF2', floor: 'Ground Floor', position: 'Second house', rent: 19000, tenant: 'Meera Nair', mobile: '+91 98765 43211', occupancy: 'Occupied' },
   { id: 'FF1', floor: 'First Floor', position: 'First house', rent: 20500, tenant: 'Kabir Rao', mobile: '+91 98765 43212', occupancy: 'Occupied' },
   { id: 'FF2', floor: 'First Floor', position: 'Second house', rent: 21000, tenant: '', mobile: '', occupancy: 'Vacant' },
@@ -18,18 +19,18 @@ export function PreviewDataProvider({ children }) {
   const [houses, setHouses] = useState(initialHouses);
   const [rentHistory, setRentHistory] = useState(initialHouses.map(({ id, rent }) => ({ id: makeId('rent'), houseId: id, amount: rent, effectiveDate: '01/12/2026' })));
   const [requests, setRequests] = useState([
-    { id: 'request-1', houseId: 'GF', category: 'Plumbing', description: 'Tap leak in kitchen', createdAt: '29/11/2026', status: 'Open' },
+    { id: 'request-1', houseId: DEFAULT_TENANT_HOUSE_ID, category: 'Plumbing', description: 'Tap leak in kitchen', createdAt: '29/11/2026', status: 'Open' },
     { id: 'request-2', houseId: 'SF2', category: 'Electrical', description: 'Hallway light not working', createdAt: '27/11/2026', status: 'In progress' },
   ]);
   const [charges, setCharges] = useState([
-    { id: 'charge-1', houseId: 'GF', type: 'Rent', description: 'Rent · December 2026', amount: 18500, status: 'Pending', dueDate: '05/12/2026' },
-    { id: 'charge-2', houseId: 'GF', type: 'Maintenance', description: 'Maintenance · December 2026', amount: 2000, status: 'Pending', dueDate: '05/12/2026' },
+    { id: 'charge-1', houseId: DEFAULT_TENANT_HOUSE_ID, type: 'Rent', description: 'Rent · December 2026', amount: 18500, status: 'Pending', dueDate: '05/12/2026' },
+    { id: 'charge-2', houseId: DEFAULT_TENANT_HOUSE_ID, type: 'Maintenance', description: 'Maintenance · December 2026', amount: 2000, status: 'Pending', dueDate: '05/12/2026' },
   ]);
   const [payments] = useState([
-    { id: 'payment-1', houseId: 'GF', type: 'Rent', description: 'Rent · November 2026', amount: 18500, status: 'Successful', paidAt: '04/11/2026' },
-    { id: 'payment-2', houseId: 'GF', type: 'Maintenance', description: 'Maintenance · November 2026', amount: 2000, status: 'Successful', paidAt: '03/11/2026' },
+    { id: 'payment-1', houseId: DEFAULT_TENANT_HOUSE_ID, type: 'Rent', description: 'Rent · November 2026', amount: 18500, status: 'Successful', paidAt: '04/11/2026' },
+    { id: 'payment-2', houseId: DEFAULT_TENANT_HOUSE_ID, type: 'Maintenance', description: 'Maintenance · November 2026', amount: 2000, status: 'Successful', paidAt: '03/11/2026' },
   ]);
-  const [expenses] = useState([{ id: 'expense-1', houseId: 'GF', type: 'Maintenance', description: 'Hallway light repair', amount: 3250, date: '26/11/2026' }]);
+  const [expenses] = useState([{ id: 'expense-1', houseId: DEFAULT_TENANT_HOUSE_ID, type: 'Maintenance', description: 'Hallway light repair', amount: 3250, date: '26/11/2026' }]);
   const [notices, setNotices] = useState([
     { id: 'notice-1', title: 'Water supply maintenance', message: 'Water supply may be interrupted on Saturday morning.', date: '28/11/2026', audience: 'All residents' },
     { id: 'notice-2', title: 'Common area upkeep', message: 'The lobby will be refreshed this weekend.', date: '24/11/2026', audience: 'All residents' },

@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import PageHeader from '../../../components/headers/PageHeader';
 import { SectionTitle, SummaryCard, StatusPill } from '../../../components/cards/InfoCard';
+import { DEFAULT_TENANT_HOUSE_ID } from '../../../constants/houseDetails';
 import { usePreviewData } from '../../../context/PreviewDataContext';
 import colors from '../../../theme/colors';
 
@@ -19,7 +20,7 @@ function QuickAction({ icon, title, subtitle, onPress }) {
 
 export default function HomeScreen({ navigation }) {
   const { houses, charges, notices } = usePreviewData();
-  const house = houses.find((item) => item.id === 'GF') || houses[0];
+  const house = houses.find((item) => item.id === DEFAULT_TENANT_HOUSE_ID) || houses[0];
   const rent = charges.find((charge) => charge.houseId === house?.id && charge.type === 'Rent');
   const latestNotice = notices[0];
   return (
@@ -29,7 +30,7 @@ export default function HomeScreen({ navigation }) {
         <View style={{ backgroundColor: colors.surface, borderRadius: 8, padding: 16, marginBottom: 21, borderWidth: 1, borderColor: colors.line }}>
           <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>YOUR HOUSE</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 7 }}>
-            <View><Text style={{ color: colors.ink, fontSize: 28, fontWeight: '700' }}>{house?.id || 'GF'}</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>{house?.floor} · {house?.position}</Text></View>
+            <View><Text style={{ color: colors.ink, fontSize: 28, fontWeight: '700' }}>{house?.id || DEFAULT_TENANT_HOUSE_ID}</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>{house?.floor} · {house?.position}</Text></View>
             <StatusPill>{house?.occupancy || 'Occupied'}</StatusPill>
           </View>
           <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 12 }} />

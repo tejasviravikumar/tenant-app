@@ -3,6 +3,7 @@ import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'reac
 import PageHeader from '../../../components/headers/PageHeader';
 import { EmptyState } from '../../../components/states/ScreenStates';
 import { StatusPill } from '../../../components/cards/InfoCard';
+import { DEFAULT_TENANT_HOUSE_ID } from '../../../constants/houseDetails';
 import { usePreviewData } from '../../../context/PreviewDataContext';
 import colors from '../../../theme/colors';
 
@@ -69,7 +70,7 @@ export default function FeatureScreen({ route, navigation }) {
   const [description, setDescription] = useState('');
   const [mobile, setMobile] = useState('+91 ');
   const [amount, setAmount] = useState('');
-  const [houseId, setHouseId] = useState(screenKey === 'AssignTenant' ? 'FF2' : 'GF');
+  const [houseId, setHouseId] = useState(screenKey === 'AssignTenant' ? 'FF2' : DEFAULT_TENANT_HOUSE_ID);
   const [error, setError] = useState('');
   const [noticeTitle, setNoticeTitle] = useState('');
   const [tenantName, setTenantName] = useState('');
@@ -86,13 +87,13 @@ export default function FeatureScreen({ route, navigation }) {
   const selectedPayment = payments.find((item) => item.id === selectedPaymentId);
   const config = useMemo(() => {
     const propertyRows = liveHouses.map((house) => ({ title: house.id, subtitle: `${house.floor} · ${house.position}`, amount: formatMoney(house.rent), status: house.occupancy, vacant: house.occupancy === 'Vacant' }));
-    const listForHouse = (list) => list.filter((item) => item.houseId === 'GF');
+    const listForHouse = (list) => list.filter((item) => item.houseId === DEFAULT_TENANT_HOUSE_ID);
     const rows = {
       TenantBills: listForHouse(charges).map((item) => ({ title: item.description, subtitle: `Due ${item.dueDate || '—'}`, amount: formatMoney(item.amount), status: item.status })),
       TenantPayments: listForHouse(payments).map((item) => ({ title: item.description, subtitle: `Paid ${item.paidAt}`, amount: formatMoney(item.amount), status: item.status })),
       TenantRequests: listForHouse(requests).map((item) => ({ title: `${item.category} · ${item.description}`, subtitle: `Submitted ${item.createdAt}`, status: item.status })),
       TenantNotices: notices.map((item) => ({ title: item.title, subtitle: item.message, status: item.date })),
-      TenantProfile: [{ title: 'Name', subtitle: 'Aarav Sharma' }, { title: 'House', subtitle: 'GF · Ground Floor, first house' }, { title: 'Mobile', subtitle: '+91 98765 43210' }, { title: 'Email', subtitle: 'aarav@example.com' }],
+      TenantProfile: [{ title: 'Name', subtitle: 'Aarav Sharma' }, { title: 'House', subtitle: `${DEFAULT_TENANT_HOUSE_ID} · Ground Floor, first house` }, { title: 'Mobile', subtitle: '+91 98765 43210' }, { title: 'Email', subtitle: 'aarav@example.com' }],
       AdminTickets: [],
       AdminUsers: [],
       AdminIssues: [],
@@ -125,13 +126,13 @@ export default function FeatureScreen({ route, navigation }) {
     try {
       if (kind === 'request') {
         if (description.trim().length < 10) throw new Error('Describe the issue in at least 10 characters.');
-        addRequest({ houseId: 'GF', category: requestCategory, description: description.trim() });
+        addRequest({ houseId: DEFAULT_TENANT_HOUSE_ID, category: requestCategory, description: description.trim() });
         setLocalNote('Request added to this device’s preview only.');
         setDescription('');
       } else if (kind === 'moveout') {
         if (description.trim().length < 5) throw new Error('Enter a reason for moving out.');
         if (!isAtLeastThirtyDaysAway(requestedMoveOutDate)) throw new Error('Choose a date at least 30 days from today, formatted DD/MM/YYYY.');
-        addMoveOut({ houseId: 'GF', requestedDate: requestedMoveOutDate, reason: description.trim() });
+        addMoveOut({ houseId: DEFAULT_TENANT_HOUSE_ID, requestedDate: requestedMoveOutDate, reason: description.trim() });
         setLocalNote('Move-out request added to this device’s preview only.');
         setDescription('');
       } else if (kind === 'tenant') {
@@ -183,7 +184,7 @@ export default function FeatureScreen({ route, navigation }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
       <PageHeader eyebrow={FORM_META[screenKey]?.[0] || config.eyebrow} title={FORM_META[screenKey]?.[1] || config.title} onBack={back} />
-      {screenKey === 'TenantProfile' ? <Card><Text style={rowTitle}>Aarav Sharma</Text><Text style={rowSub}>Resident · GF</Text></Card> : null}
+      {screenKey === 'TenantProfile' ? <Card><Text style={rowTitle}>Aarav Sharma</Text><Text style={rowSub}>Resident · {DEFAULT_TENANT_HOUSE_ID}</Text></Card> : null}
       {isForm ? <FormFields {...{ screenKey, houses: liveHouses, requests: pendingMoveOuts, payments, selectedMoveOut, selectedMoveOutId, setSelectedMoveOutId, selectedPaymentId, setSelectedPaymentId, houseId, setHouseId, tenantName, setTenantName, mobile, setMobile, amount, setAmount, description, setDescription, requestCategory, setRequestCategory, chargeType, setChargeType, noticeTitle, setNoticeTitle, effectiveDate, setEffectiveDate, requestedMoveOutDate, setRequestedMoveOutDate, error, localNote, onSubmit: updateAction }} /> : <ListContent {...{ screenKey, rows: config.rows, navigation, resolveRequest, onMoveOut: (id) => navigation?.navigate('ApproveMoveout', { moveOutId: id }) }} />}
       {!isForm && ['TenantRequests', 'AdminNotices'].includes(screenKey) ? <ActionButton title={screenKey === 'TenantRequests' ? 'New maintenance request' : 'Create notice'} onPress={() => navigation?.navigate(screenKey === 'TenantRequests' ? 'NewRequest' : 'CreateNotice')} /> : null}
       {!isForm && ['TenantRequests', 'TenantProfile'].includes(screenKey) ? <ActionButton secondary title="Request to move out" onPress={() => navigation?.navigate('MoveOutRequest')} /> : null}
