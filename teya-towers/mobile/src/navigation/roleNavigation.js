@@ -11,7 +11,7 @@ import colors from '../theme/colors';
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-const icons = { Dashboard: 'H', Bills: 'B', Requests: 'R', Payments: 'P', Profile: 'P', Tenants: 'T', Finance: 'F', Notices: 'N', Property: 'H', Overview: 'O' };
+const icons = { Dashboard: 'H', Bills: 'B', Requests: 'R', Payments: 'P', Profile: 'P', Tickets: 'T', Users: 'U', Issues: 'I', Notices: 'N', Property: 'H', Overview: 'O' };
 
 function TabIcon({ routeName, color }) {
   return <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{icons[routeName] || '?'}</Text></View>;
@@ -28,9 +28,9 @@ function RoleTabs({ role }) {
     ],
     admin: [
       ['Dashboard', AdminDashboardScreen],
-      ['Tenants', FeatureScreen, { screenKey: 'AdminTenants' }],
-      ['Requests', FeatureScreen, { screenKey: 'AdminRequests' }],
-      ['Finance', FeatureScreen, { screenKey: 'AdminFinance' }],
+      ['Tickets', FeatureScreen, { screenKey: 'AdminTickets' }],
+      ['Users', FeatureScreen, { screenKey: 'AdminUsers' }],
+      ['Issues', FeatureScreen, { screenKey: 'AdminIssues' }],
       ['Notices', FeatureScreen, { screenKey: 'AdminNotices' }],
     ],
     owner: [
@@ -49,7 +49,7 @@ export function TenantNavigator() {
 }
 
 export function AdminNavigator() {
-  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="AdminTabs">{() => <RoleTabs role="admin" />}</Stack.Screen><Stack.Screen name="AssignTenant" component={FeatureScreen} initialParams={{ screenKey: 'AssignTenant' }} /><Stack.Screen name="CreateCharge" component={FeatureScreen} initialParams={{ screenKey: 'CreateCharge' }} /><Stack.Screen name="CreateNotice" component={FeatureScreen} initialParams={{ screenKey: 'CreateNotice' }} /><Stack.Screen name="ApproveMoveout" component={FeatureScreen} initialParams={{ screenKey: 'ApproveMoveout' }} /></Stack.Navigator>;
+  return <Stack.Navigator screenOptions={{ headerShown: false }}><Stack.Screen name="AdminTabs">{() => <RoleTabs role="admin" />}</Stack.Screen><Stack.Screen name="CreateNotice" component={FeatureScreen} initialParams={{ screenKey: 'CreateNotice' }} /></Stack.Navigator>;
 }
 
 export function OwnerNavigator() {

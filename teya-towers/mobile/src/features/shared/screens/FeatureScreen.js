@@ -14,6 +14,9 @@ const FORM_META = {
   CreateNotice: ['ANNOUNCEMENTS', 'Create a notice'],
   ChangeRent: ['HOUSE MANAGEMENT', 'Change house rent'],
   ApproveMoveout: ['MOVE-OUT REQUESTS', 'Review request'],
+  AdminTickets: ['ADMIN · SUPPORT', 'Technical support tickets'],
+  AdminUsers: ['ADMIN · ACCOUNTS', 'Account access'],
+  AdminIssues: ['ADMIN · SUPPORT', 'App issues'],
   IssueRefund: ['PAYMENTS', 'Prepare a refund'],
 };
 
@@ -90,9 +93,9 @@ export default function FeatureScreen({ route, navigation }) {
       TenantRequests: listForHouse(requests).map((item) => ({ title: `${item.category} · ${item.description}`, subtitle: `Submitted ${item.createdAt}`, status: item.status })),
       TenantNotices: notices.map((item) => ({ title: item.title, subtitle: item.message, status: item.date })),
       TenantProfile: [{ title: 'Name', subtitle: 'Aarav Sharma' }, { title: 'House', subtitle: 'GF · Ground Floor, first house' }, { title: 'Mobile', subtitle: '+91 98765 43210' }, { title: 'Email', subtitle: 'aarav@example.com' }],
-      AdminTenants: propertyRows.map((house) => { const item = liveHouses.find((record) => record.id === house.title); return { ...house, subtitle: `${item.tenant || 'Available for assignment'} · ${item.mobile || 'No tenant assigned'}` }; }),
-      AdminRequests: requests.map((item) => ({ title: `${item.category} · ${item.description}`, subtitle: `${item.houseId} · ${item.createdAt}`, status: item.status, id: item.id })),
-      AdminFinance: [...charges.map((item) => ({ title: item.description, subtitle: `${item.houseId} · ${item.dueDate || 'No due date'}`, amount: formatMoney(item.amount), status: item.status })), ...payments.map((item) => ({ title: item.description, subtitle: `${item.houseId} · Paid ${item.paidAt}`, amount: formatMoney(item.amount), status: item.status })), ...expenses.map((item) => ({ title: item.description, subtitle: `${item.houseId} · ${item.date}`, amount: formatMoney(item.amount), status: 'Expenditure' }))],
+      AdminTickets: [],
+      AdminUsers: [],
+      AdminIssues: [],
       AdminNotices: notices.map((item) => ({ title: item.title, subtitle: item.message, status: item.date })),
       OwnerProperty: propertyRows,
       OwnerOverview: [
@@ -109,7 +112,7 @@ export default function FeatureScreen({ route, navigation }) {
     };
     const titles = {
       TenantBills: ['YOUR ACCOUNT', 'Monthly bills'], TenantPayments: ['YOUR ACCOUNT', 'Payment history'], TenantRequests: ['YOUR HOUSE', 'Maintenance requests'], TenantNotices: ['TEYA TOWERS', 'Notices and announcements'], TenantProfile: ['YOUR ACCOUNT', 'Profile'],
-      AdminTenants: ['ADMIN', 'Tenant management'], AdminRequests: ['ADMIN', 'Maintenance requests'], AdminFinance: ['ADMIN', 'Bills and payments'], AdminNotices: ['ADMIN', 'Notices'],
+      AdminTickets: ['ADMIN · SUPPORT', 'Technical support tickets'], AdminUsers: ['ADMIN · ACCOUNTS', 'Account access'], AdminIssues: ['ADMIN · SUPPORT', 'App issues'], AdminNotices: ['ADMIN', 'Notices'],
       OwnerProperty: ['OWNER', 'Property details'], OwnerOverview: ['OWNER', 'Maintenance and payments'], OwnerNotices: ['OWNER', 'Notices'],
     };
     return { eyebrow: titles[screenKey]?.[0] || 'TEYA TOWERS', title: titles[screenKey]?.[1] || 'Details', rows: rows[screenKey] || [] };
@@ -182,7 +185,7 @@ export default function FeatureScreen({ route, navigation }) {
       <PageHeader eyebrow={FORM_META[screenKey]?.[0] || config.eyebrow} title={FORM_META[screenKey]?.[1] || config.title} onBack={back} />
       {screenKey === 'TenantProfile' ? <Card><Text style={rowTitle}>Aarav Sharma</Text><Text style={rowSub}>Resident · GF</Text></Card> : null}
       {isForm ? <FormFields {...{ screenKey, houses: liveHouses, requests: pendingMoveOuts, payments, selectedMoveOut, selectedMoveOutId, setSelectedMoveOutId, selectedPaymentId, setSelectedPaymentId, houseId, setHouseId, tenantName, setTenantName, mobile, setMobile, amount, setAmount, description, setDescription, requestCategory, setRequestCategory, chargeType, setChargeType, noticeTitle, setNoticeTitle, effectiveDate, setEffectiveDate, requestedMoveOutDate, setRequestedMoveOutDate, error, localNote, onSubmit: updateAction }} /> : <ListContent {...{ screenKey, rows: config.rows, navigation, resolveRequest, onMoveOut: (id) => navigation?.navigate('ApproveMoveout', { moveOutId: id }) }} />}
-      {!isForm && ['TenantRequests', 'AdminTenants', 'AdminFinance', 'AdminNotices'].includes(screenKey) ? <ActionButton title={screenKey === 'TenantRequests' ? 'New maintenance request' : screenKey === 'AdminTenants' ? 'Assign tenant' : screenKey === 'AdminFinance' ? 'Create charge' : 'Create notice'} onPress={() => navigation?.navigate(screenKey === 'TenantRequests' ? 'NewRequest' : screenKey === 'AdminTenants' ? 'AssignTenant' : screenKey === 'AdminFinance' ? 'CreateCharge' : 'CreateNotice')} /> : null}
+      {!isForm && ['TenantRequests', 'AdminNotices'].includes(screenKey) ? <ActionButton title={screenKey === 'TenantRequests' ? 'New maintenance request' : 'Create notice'} onPress={() => navigation?.navigate(screenKey === 'TenantRequests' ? 'NewRequest' : 'CreateNotice')} /> : null}
       {!isForm && ['TenantRequests', 'TenantProfile'].includes(screenKey) ? <ActionButton secondary title="Request to move out" onPress={() => navigation?.navigate('MoveOutRequest')} /> : null}
       {!isForm && screenKey === 'OwnerOverview' ? <View style={{ marginTop: 12, gap: 7 }}><ActionButton title="Assign tenant" onPress={() => navigation?.navigate('AssignTenant')} /><ActionButton title="Change house rent" onPress={() => navigation?.navigate('ChangeRent')} /><ActionButton title="Create charge" onPress={() => navigation?.navigate('CreateCharge')} /><ActionButton title="Review move-out requests" onPress={() => navigation?.navigate('ApproveMoveout')} /><ActionButton title="Prepare refund" onPress={() => navigation?.navigate('IssueRefund')} /></View> : null}
     </ScrollView>
@@ -191,7 +194,6 @@ export default function FeatureScreen({ route, navigation }) {
 
 function FormFields(props) {
   const { screenKey, houses, requests, payments, selectedMoveOut, selectedMoveOutId, setSelectedMoveOutId, selectedPaymentId, setSelectedPaymentId, houseId, setHouseId, tenantName, setTenantName, mobile, setMobile, amount, setAmount, description, setDescription, requestCategory, setRequestCategory, chargeType, setChargeType, noticeTitle, setNoticeTitle, effectiveDate, setEffectiveDate, requestedMoveOutDate, setRequestedMoveOutDate, error, localNote, onSubmit } = props;
-  const vacantHouseIds = houses.filter((house) => house.occupancy === 'Vacant').map((house) => house.id);
   return <Card>
     {screenKey === 'NewRequest' ? <><ChoiceRow label="REQUEST TYPE" selected={requestCategory} onSelect={setRequestCategory} items={['Plumbing', 'Electrical', 'Appliance', 'Other'].map((value) => ({ value, label: value }))} /><Field label="ISSUE DESCRIPTION" value={description} onChangeText={setDescription} placeholder="Describe what needs attention" multiline /></> : null}
     {screenKey === 'MoveOutRequest' ? <><Field label="REASON FOR MOVING OUT" value={description} onChangeText={setDescription} placeholder="Required" multiline /><Field label="REQUESTED MOVE-OUT DATE (DD/MM/YYYY)" value={requestedMoveOutDate} onChangeText={setRequestedMoveOutDate} placeholder="02/01/2027" keyboardType="numbers-and-punctuation" /><Text style={rowSub}>At least 30 days’ notice is required. Local preview only.</Text></> : null}
@@ -208,7 +210,15 @@ function FormFields(props) {
 }
 
 function ListContent({ screenKey, rows, navigation, resolveRequest, onMoveOut }) {
-  if (!rows.length) return <EmptyState title="Nothing to show yet" body="New records will appear here when they are added." actionLabel={screenKey === 'TenantRequests' ? 'Create maintenance request' : undefined} onAction={() => navigation?.navigate('NewRequest')} />;
+  if (!rows.length) {
+    const adminEmptyStates = {
+      AdminTickets: ['Tickets are not connected', 'Connect the support service to review and respond to technical tickets.'],
+      AdminUsers: ['Account service is not connected', 'Connect the account service to manage users and invitations.'],
+      AdminIssues: ['Issue tracking is not connected', 'Connect an issue service to review application bugs and resolutions.'],
+    };
+    const [title, body] = adminEmptyStates[screenKey] || ['Nothing to show yet', 'New records will appear here when they are added.'];
+    return <EmptyState title={title} body={body} actionLabel={screenKey === 'TenantRequests' ? 'Create maintenance request' : undefined} onAction={() => navigation?.navigate('NewRequest')} />;
+  }
   return <>{rows.map((row) => <Card key={row.id || `${row.title}-${row.subtitle}`}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}><View style={{ flex: 1 }}><Text style={rowTitle}>{row.title}</Text>{row.subtitle ? <Text style={rowSub}>{row.subtitle}</Text> : null}</View>{row.amount ? <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '700' }}>{row.amount}</Text> : null}</View>
     {row.status ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><StatusPill vacant={row.vacant || ['Pending', 'Open', 'Vacant'].includes(row.status)}>{row.status}</StatusPill>{screenKey === 'AdminRequests' && row.status !== 'Resolved' ? <TouchableOpacity onPress={() => resolveRequest(row.id)}><Text style={{ color: colors.forest, fontSize: 11, fontWeight: '600' }}>Mark resolved</Text></TouchableOpacity> : null}{screenKey === 'OwnerOverview' && row.id?.startsWith('moveout') && row.status === 'Pending' ? <TouchableOpacity onPress={() => onMoveOut(row.id)}><Text style={{ color: colors.forest, fontSize: 11, fontWeight: '600' }}>Review</Text></TouchableOpacity> : null}</View> : null}
