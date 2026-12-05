@@ -6,7 +6,7 @@ import { usePreviewData } from '../../../context/PreviewDataContext';
 import colors from '../../../theme/colors';
 
 function Metric({ label, value }) {
-  return <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 12 }}><Text style={{ color: colors.muted, fontSize: 10 }}>{label}</Text><Text style={{ color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 7 }}>{value}</Text></View>;
+  return <View style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 12 }}><Text style={{ color: colors.muted, fontSize: 10 }}>{label}</Text><Text style={{ color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 7 }}>{value}</Text></View>;
 }
 
 export default function OwnerDashboardScreen({ navigation }) {
@@ -28,7 +28,7 @@ export default function OwnerDashboardScreen({ navigation }) {
       <SectionTitle title="House occupancy" note="Property" onPress={() => navigation?.navigate('Property')} />
       {houses.map((house) => <TouchableOpacity key={house.id} onPress={() => navigation?.navigate('Property')} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}><View style={{ flex: 1 }}><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '700' }}>{house.id}</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{house.tenant || 'Available'} · ₹{house.rent.toLocaleString('en-IN')} / month</Text></View><StatusPill vacant={house.occupancy === 'Vacant'}>{house.occupancy}</StatusPill></TouchableOpacity>)}
       <SectionTitle title="Upcoming move-outs" note={`${pendingMoveOuts.length} pending`} />
-      {pendingMoveOuts.length ? pendingMoveOuts.map((item) => <TouchableOpacity key={item.id} onPress={() => navigation?.navigate('Overview')} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 12, marginBottom: 8 }}><Text style={{ color: colors.ink, fontSize: 12, fontWeight: '700' }}>{item.houseId} · {item.requestedDate}</Text><Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>{item.reason}</Text></TouchableOpacity>) : <Text style={{ color: colors.muted, fontSize: 11, marginVertical: 10 }}>No pending move-outs.</Text>}
+      {pendingMoveOuts.length ? pendingMoveOuts.map((item) => <TouchableOpacity key={item.id} onPress={() => navigation?.navigate('Overview')} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 12, marginBottom: 8 }}><Text style={{ color: colors.ink, fontSize: 12, fontWeight: '700' }}>{item.houseId} · {item.requestedDate}</Text><Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>{item.reason}</Text></TouchableOpacity>) : <Text style={{ color: colors.muted, fontSize: 11, marginVertical: 10 }}>No pending move-outs.</Text>}
       <SectionTitle title="Property actions" />
       <View style={{ gap: 8 }}>
         <Action label="Assign a tenant" onPress={() => navigation?.navigate('AssignTenant')} />
@@ -42,5 +42,5 @@ export default function OwnerDashboardScreen({ navigation }) {
 }
 
 function Action({ label, onPress }) {
-  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 13 }}><Text style={{ color: colors.forest, fontSize: 12, fontWeight: '600' }}>{label}  ›</Text></TouchableOpacity>;
+  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 13 }}><Text style={{ color: colors.forest, fontSize: 12, fontWeight: '600' }}>{label}  ›</Text></TouchableOpacity>;
 }

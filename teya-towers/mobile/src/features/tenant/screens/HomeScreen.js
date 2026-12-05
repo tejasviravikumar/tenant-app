@@ -11,7 +11,7 @@ const content = { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24 };
 
 function QuickAction({ icon, title, subtitle, onPress }) {
   return (
-    <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ width: '48%', flexGrow: 1, minHeight: 76, padding: 12, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' }}>
+    <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ width: '48%', flexGrow: 1, minHeight: 76, padding: 12, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' }}>
       <Text style={{ color: colors.forest, fontSize: 12, fontWeight: '700' }}>{icon}  {title}</Text>
       <Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>{subtitle}</Text>
     </TouchableOpacity>
@@ -27,7 +27,7 @@ export default function HomeScreen({ navigation }) {
     <View style={page}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={content}>
         <PageHeader eyebrow="TEYA TOWERS  ·  YOUR HOME" title={'A little home,\na lot of comfort.'} onNotifications={() => navigation?.navigate('Notices')} />
-        <View style={{ backgroundColor: colors.surface, borderRadius: 8, padding: 16, marginBottom: 21, borderWidth: 1, borderColor: colors.line }}>
+        <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 16, marginBottom: 21, borderWidth: 1, borderColor: colors.line }}>
           <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>YOUR HOUSE</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 7 }}>
             <View><Text style={{ color: colors.ink, fontSize: 28, fontWeight: '700' }}>{house?.id || DEFAULT_TENANT_HOUSE_ID}</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>{house?.floor} · {house?.position}</Text></View>
@@ -48,7 +48,7 @@ export default function HomeScreen({ navigation }) {
           <QuickAction icon="↗" title="Payments" subtitle="View payment history" onPress={() => navigation?.navigate('Payments')} />
           <QuickAction icon="≡" title="Notices" subtitle="Building announcements" onPress={() => navigation?.navigate('Notices')} />
         </View>
-        {latestNotice ? <TouchableOpacity onPress={() => navigation?.navigate('Notices')} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 14 }}><Text style={{ color: colors.muted, fontSize: 10 }}>LATEST NOTICE</Text><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '700', marginTop: 5 }}>{latestNotice.title}</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 4 }}>{latestNotice.message}</Text></TouchableOpacity> : null}
+        {latestNotice ? <TouchableOpacity onPress={() => navigation?.navigate('Notices')} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 14 }}><Text style={{ color: colors.muted, fontSize: 10 }}>LATEST NOTICE</Text><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '700', marginTop: 5 }}>{latestNotice.title}</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 4 }}>{latestNotice.message}</Text></TouchableOpacity> : null}
       </ScrollView>
     </View>
   );

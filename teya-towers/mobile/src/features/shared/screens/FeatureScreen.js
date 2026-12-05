@@ -46,15 +46,15 @@ function isAtLeastThirtyDaysAway(value) {
 }
 
 function ActionButton({ title, onPress, secondary = false }) {
-  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ backgroundColor: secondary ? colors.surface : colors.forest, borderWidth: 1, borderColor: colors.forest, borderRadius: 6, paddingVertical: 10, paddingHorizontal: 12, marginTop: 9, alignItems: 'center' }}><Text style={{ color: secondary ? colors.forest : colors.white, fontSize: 12, fontWeight: '600' }}>{title}</Text></TouchableOpacity>;
+  return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={{ backgroundColor: secondary ? colors.surface : colors.forest, borderWidth: 1, borderColor: colors.forest, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 9, alignItems: 'center' }}><Text style={{ color: secondary ? colors.forest : colors.white, fontSize: 12, fontWeight: '600' }}>{title}</Text></TouchableOpacity>;
 }
 
 function Card({ children }) {
-  return <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 13, marginBottom: 8 }}>{children}</View>;
+  return <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 13, marginBottom: 8 }}>{children}</View>;
 }
 
 function Field({ label, value, onChangeText, placeholder, keyboardType, multiline = false }) {
-  return <View style={{ marginTop: 10 }}><Text style={{ color: colors.muted, fontSize: 10, fontWeight: '600' }}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} keyboardType={keyboardType} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} style={{ minHeight: multiline ? 96 : 42, borderWidth: 1, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 9, color: colors.ink, fontSize: 12, marginTop: 5 }} /></View>;
+  return <View style={{ marginTop: 10 }}><Text style={{ color: colors.muted, fontSize: 10, fontWeight: '600' }}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} keyboardType={keyboardType} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} style={{ minHeight: multiline ? 96 : 42, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 9, color: colors.ink, fontSize: 12, marginTop: 5 }} /></View>;
 }
 
 function ChoiceRow({ label, items, selected, onSelect, disabledValues = [] }) {

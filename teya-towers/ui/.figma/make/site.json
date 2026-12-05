@@ -1,0 +1,10 @@
+{
+  "description": "A role-based apartment management app for tenants, owners, and admins to manage rent, maintenance, occupancy, support, and property operations in one place.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

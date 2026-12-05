@@ -13,7 +13,7 @@ export function SectionTitle({ title, note, onPress }) {
 
 export function StatusPill({ children, vacant = false }) {
   return (
-    <View style={{ backgroundColor: vacant ? colors.paleGold : colors.paleSage, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 5 }}>
+    <View style={{ backgroundColor: vacant ? colors.paleGold : colors.paleSage, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
       <Text style={{ color: vacant ? '#73551D' : colors.forest, fontSize: 10, fontWeight: '600' }}>{children}</Text>
     </View>
   );
@@ -22,7 +22,7 @@ export function StatusPill({ children, vacant = false }) {
 export function SummaryCard({ label, value, note, tone = 'paper' }) {
   const backgroundColor = tone === 'sage' ? colors.paleSage : colors.surface;
   return (
-    <View style={{ flex: 1, minHeight: 92, padding: 12, borderRadius: 8, backgroundColor, borderWidth: 1, borderColor: colors.line }}>
+    <View style={{ flex: 1, minHeight: 92, padding: 12, borderRadius: 16, backgroundColor, borderWidth: 1, borderColor: colors.line }}>
       <Text style={{ color: colors.muted, fontSize: 9, fontWeight: '600' }}>{label}</Text>
       <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 9 }}>{value}</Text>
       <Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>{note}</Text>

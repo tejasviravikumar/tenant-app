@@ -11,7 +11,7 @@ import colors from '../theme/colors';
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
-const icons = { Dashboard: 'H', Bills: 'B', Requests: 'R', Payments: 'P', Profile: 'P', Tickets: 'T', Users: 'U', Issues: 'I', Notices: 'N', Property: 'H', Overview: 'O' };
+const icons = { Dashboard: '⌂', Bills: '▣', Requests: '⚒', Payments: '◉', Profile: '○', Tickets: '◷', Users: '♙', Issues: '⌁', Notices: '◈', Property: '⌂', Overview: '▥' };
 
 function TabIcon({ routeName, color }) {
   return <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{icons[routeName] || '?'}</Text></View>;
@@ -41,7 +41,7 @@ function RoleTabs({ role }) {
     ],
   }[role];
 
-  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.forest, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { fontSize: 10, fontWeight: '500', marginBottom: 3 }, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, height: 58, paddingTop: 5, paddingBottom: 3 }, tabBarIcon: ({ color }) => <TabIcon routeName={route.name} color={color} /> })}>{screens.map(([name, component, initialParams]) => <Tab.Screen key={name} name={name} component={component} initialParams={initialParams} />)}</Tab.Navigator>;
+  return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarActiveTintColor: colors.leaf, tabBarInactiveTintColor: '#9299AC', tabBarLabelStyle: { fontSize: 9, fontWeight: '600', marginBottom: 3 }, tabBarStyle: { backgroundColor: '#FFFFFF', borderTopColor: colors.line, height: 64, paddingTop: 7, paddingBottom: 5 }, tabBarIcon: ({ color }) => <TabIcon routeName={route.name} color={color} /> })}>{screens.map(([name, component, initialParams]) => <Tab.Screen key={name} name={name} component={component} initialParams={initialParams} />)}</Tab.Navigator>;
 }
 
 export function TenantNavigator() {

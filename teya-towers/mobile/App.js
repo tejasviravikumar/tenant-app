@@ -18,9 +18,18 @@ function SignInGate() {
 function DevelopmentPreview() {
   const [role, setRole] = useState('tenant');
 
-  return <PreviewDataProvider><View style={{ flexDirection: 'row', alignSelf: 'center', gap: 8, paddingVertical: 7, marginBottom: 2 }} accessibilityLabel="Development role preview">
-    {roles.map((item) => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected: role === item.id }} onPress={() => setRole(item.id)} style={{ paddingVertical: 7, paddingHorizontal: 12, borderBottomWidth: role === item.id ? 2 : 0, borderBottomColor: colors.forest }}><Text style={{ color: role === item.id ? colors.forest : colors.muted, fontSize: 12, fontWeight: role === item.id ? '700' : '500' }}>{item.label}</Text></TouchableOpacity>)}
-  </View><RootNavigator role={role} /></PreviewDataProvider>;
+  return <PreviewDataProvider><View style={{ flex: 1, backgroundColor: colors.canvas }}>
+    <View style={{ height: 62, paddingHorizontal: 18, backgroundColor: '#FBFBFE', borderBottomWidth: 1, borderBottomColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <View style={{ width: 34, height: 38, borderRadius: 11, backgroundColor: colors.forest, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 19, fontWeight: '800' }}>T</Text></View>
+        <View><Text style={{ color: colors.ink, fontSize: 13, fontWeight: '800' }}>Teya Towers</Text><Text style={{ color: colors.muted, fontSize: 8, letterSpacing: 1 }}>LIVING, ELEVATED</Text></View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 4, padding: 3, borderRadius: 12, backgroundColor: '#F0F1F8' }} accessibilityLabel="Development role preview">
+        {roles.map((item) => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ selected: role === item.id }} onPress={() => setRole(item.id)} style={{ paddingVertical: 7, paddingHorizontal: 9, borderRadius: 9, backgroundColor: role === item.id ? '#FFFFFF' : 'transparent' }}><Text style={{ color: role === item.id ? colors.forest : colors.muted, fontSize: 10, fontWeight: role === item.id ? '700' : '500' }}>{item.label}</Text></TouchableOpacity>)}
+      </View>
+    </View>
+    <RootNavigator role={role} />
+  </View></PreviewDataProvider>;
 }
 
 export default function App() {
