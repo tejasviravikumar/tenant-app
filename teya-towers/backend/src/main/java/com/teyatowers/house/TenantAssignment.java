@@ -1,0 +1,30 @@
+package com.teyatowers.house;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity @Table(name = "tenant_assignments")
+public class TenantAssignment {
+    @Id @Column(nullable = false, length = 36)
+    private String id;
+    @Column(name = "house_code", nullable = false, length = 8)
+    private String houseCode;
+    @Column(name = "tenant_user_id", nullable = false, length = 36)
+    private String tenantUserId;
+    @Column(name = "move_in_date", nullable = false)
+    private String moveInDate;
+    @Column(name = "effective_end_date")
+    private String effectiveEndDate;
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 12)
+    private AssignmentStatus status;
+    @Column(name = "created_at", nullable = false)
+    private String createdAt;
+    protected TenantAssignment() {}
+    public String getId() { return id; }
+    public String getHouseCode() { return houseCode; }
+    public String getTenantUserId() { return tenantUserId; }
+}

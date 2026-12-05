@@ -1,0 +1,69 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: teya-towers-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:sqlite:./teya-towers.db}
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      maximum-pool-size: 1
+      connection-init-sql: PRAGMA foreign_keys=ON
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  jpa:
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  jwt:
+    issuer: teya-towers-api
+    secret: ${JWT_SECRET:}
+    access-token-minutes: 15
+    refresh-token-days: 30
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8443,https://teya-towers.local}
+  bootstrap:
+    owner-email: ${BOOTSTRAP_OWNER_EMAIL:}
+    owner-name: ${BOOTSTRAP_OWNER_NAME:}
+    owner-password: ${BOOTSTRAP_OWNER_PASSWORD:}
+    admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    admin-name: ${BOOTSTRAP_ADMIN_NAME:}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  storage:
+    supabase-url: ${SUPABASE_URL:}
+    service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
+    bucket: ${SUPABASE_STORAGE_BUCKET:teya-towers-private}
+    signed-url-seconds: 60
+  expo-push:
+    enabled: ${EXPO_PUSH_ENABLED:true}
+
+logging:
+  level:
+    org.springframework.security: WARN
