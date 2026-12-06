@@ -1,10 +1,8 @@
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('TENANT','OWNER','ADMIN')),
-  email TEXT NOT NULL COLLATE NOCASE UNIQUE,
-  phone TEXT COLLATE NOCASE UNIQUE,
+  email TEXT NOT NULL,
+  phone TEXT,
   password_hash TEXT,
   full_name TEXT NOT NULL,
   account_status TEXT NOT NULL CHECK (account_status IN ('INVITED','ACTIVE','DISABLED')),
@@ -14,8 +12,23 @@ CREATE TABLE IF NOT EXISTS users (
   CHECK (length(trim(email)) > 3),
   CHECK (length(trim(full_name)) > 0)
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_change_required BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_normalized ON users (lower(email));
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_phone_normalized ON users (lower(phone)) WHERE phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, account_status);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_single_owner ON users(role) WHERE role = 'OWNER';
+
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+  id TEXT PRIMARY KEY NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  otp_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  consumed_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_otps_user ON password_reset_otps(user_id, created_at DESC);
+DROP INDEX IF EXISTS uq_single_owner;
 
 CREATE TABLE IF NOT EXISTS auth_sessions (
   id TEXT PRIMARY KEY NOT NULL,
@@ -29,31 +42,50 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id, revoked_at);
 
 CREATE TABLE IF NOT EXISTS houses (
-  house_code TEXT PRIMARY KEY NOT NULL CHECK (house_code IN ('GF','GF2','FF1','FF2','SF2')),
+  house_code TEXT PRIMARY KEY NOT NULL CHECK (house_code IN ('GF1','GF2','FF1','FF2','SF2')),
   floor_label TEXT NOT NULL,
   position_label TEXT,
   created_at TEXT NOT NULL
 );
-INSERT OR IGNORE INTO houses(house_code, floor_label, position_label, created_at) VALUES
-  ('GF', 'Ground Floor', 'First house', '2026-01-01T00:00:00Z'),
+ALTER TABLE houses DROP CONSTRAINT IF EXISTS houses_house_code_check;
+ALTER TABLE houses DROP CONSTRAINT IF EXISTS ck_houses_catalog;
+INSERT INTO houses(house_code, floor_label, position_label, created_at) VALUES
+  ('GF1', 'Ground Floor', 'First house', '2026-01-01T00:00:00Z'),
   ('GF2', 'Ground Floor', 'Second house', '2026-01-01T00:00:00Z'),
   ('FF1', 'First Floor', 'First house', '2026-01-01T00:00:00Z'),
   ('FF2', 'First Floor', 'Second house', '2026-01-01T00:00:00Z'),
-  ('SF2', 'Second Floor', 'Second house', '2026-01-01T00:00:00Z');
+  ('SF2', 'Second Floor', 'Second house', '2026-01-01T00:00:00Z')
+ON CONFLICT (house_code) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS tenant_assignments (
   id TEXT PRIMARY KEY NOT NULL,
   house_code TEXT NOT NULL REFERENCES houses(house_code) ON DELETE RESTRICT,
   tenant_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   move_in_date TEXT NOT NULL,
+  security_deposit_paise BIGINT NOT NULL DEFAULT 0 CHECK (security_deposit_paise >= 0),
   effective_end_date TEXT,
   status TEXT NOT NULL CHECK (status IN ('ACTIVE','ENDED')),
   created_at TEXT NOT NULL,
   CHECK (effective_end_date IS NULL OR effective_end_date >= move_in_date)
 );
+ALTER TABLE tenant_assignments ADD COLUMN IF NOT EXISTS security_deposit_paise BIGINT NOT NULL DEFAULT 0 CHECK (security_deposit_paise >= 0);
+UPDATE tenant_assignments SET house_code = 'GF1' WHERE house_code = 'GF';
+DELETE FROM houses WHERE house_code = 'GF';
+ALTER TABLE houses ADD CONSTRAINT ck_houses_catalog CHECK (house_code IN ('GF1','GF2','FF1','FF2','SF2'));
 CREATE UNIQUE INDEX IF NOT EXISTS uq_active_assignment_per_house ON tenant_assignments(house_code) WHERE status = 'ACTIVE';
 CREATE UNIQUE INDEX IF NOT EXISTS uq_active_assignment_per_tenant ON tenant_assignments(tenant_user_id) WHERE status = 'ACTIVE';
 CREATE INDEX IF NOT EXISTS idx_assignments_tenant_status ON tenant_assignments(tenant_user_id, status);
+
+CREATE TABLE IF NOT EXISTS move_out_requests (
+  id TEXT PRIMARY KEY NOT NULL,
+  assignment_id TEXT NOT NULL REFERENCES tenant_assignments(id) ON DELETE RESTRICT,
+  tenant_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  requested_date TEXT NOT NULL,
+  reason TEXT CHECK (reason IS NULL OR length(reason) <= 1800),
+  status TEXT NOT NULL CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_move_out_requests_tenant ON move_out_requests(tenant_user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS rent_records (
   id TEXT PRIMARY KEY NOT NULL,
@@ -68,6 +100,7 @@ CREATE TABLE IF NOT EXISTS rent_records (
   updated_at TEXT NOT NULL,
   UNIQUE (assignment_id, billing_period)
 );
+ALTER TABLE rent_records ADD COLUMN IF NOT EXISTS maintenance_amount_paise INTEGER NOT NULL DEFAULT 0 CHECK (maintenance_amount_paise >= 0);
 CREATE INDEX IF NOT EXISTS idx_rent_records_due ON rent_records(status, due_date);
 CREATE INDEX IF NOT EXISTS idx_rent_records_assignment ON rent_records(assignment_id, billing_period DESC);
 
@@ -128,7 +161,7 @@ CREATE TABLE IF NOT EXISTS user_devices (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   expo_push_token TEXT NOT NULL UNIQUE,
   platform TEXT NOT NULL CHECK (platform IN ('IOS','ANDROID')),
-  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

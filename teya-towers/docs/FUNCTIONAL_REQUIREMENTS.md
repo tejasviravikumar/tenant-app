@@ -84,8 +84,8 @@ Actors: **Owner** (property operations), **Admin** (application accounts and tec
 
 ### 2. User Management
 - **Purpose:** Manage application account access and create tenant accounts.
-- **Actions:** Search/list users; view account details; create tenant invitation/account; handle access/login problems; initiate approved password reset flow; enable/disable accounts where policy permits.
-- **Behavior:** Admin-created tenant accounts use invitation/activation and a secure credential setup/reset mechanism. Admin never reads or sets a user's plaintext password. Admin cannot assign a tenant to a house or change property information.
+- **Actions:** Search/list users; view account details; create Tenant, Owner, or Admin accounts with full name, email, and phone; handle access/login problems; initiate approved password reset flow; enable/disable accounts where policy permits.
+- **Behavior:** Admin-created accounts use a one-time temporary credential and a secure credential setup/reset mechanism. Account creation requires an authenticated Admin; public registration cannot grant privileged roles. Admin cannot assign a tenant to a house or change property information.
 - **Information:** User ID, role, name, email, phone, account state, creation/last-login timestamps and support-relevant access state.
 - **Validation:** Unique normalized email (and phone if chosen); only permitted roles can be created; valid state transitions; reset/invitation tokens single-use and expiring per confirmed policy.
 - **Success/failure:** Return account/invitation state without secrets; duplicate/conflicting accounts return validation error.

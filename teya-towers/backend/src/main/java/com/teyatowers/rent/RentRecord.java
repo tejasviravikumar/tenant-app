@@ -6,6 +6,8 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.UUID;
 
 @Entity @Table(name = "rent_records")
 public class RentRecord {
@@ -17,6 +19,8 @@ public class RentRecord {
     private String billingPeriod;
     @Column(name = "amount_due_paise", nullable = false)
     private long amountDuePaise;
+    @Column(name = "maintenance_amount_paise", nullable = false)
+    private long maintenanceAmountPaise;
     @Column(name = "amount_paid_paise", nullable = false)
     private long amountPaidPaise;
     @Column(nullable = false, length = 3)
@@ -30,10 +34,25 @@ public class RentRecord {
     @Column(name = "updated_at", nullable = false)
     private String updatedAt;
     protected RentRecord() {}
+    public RentRecord(String assignmentId, String billingPeriod, long rentAmountPaise, long maintenanceAmountPaise, String dueDate) {
+        this.id = UUID.randomUUID().toString();
+        this.assignmentId = assignmentId;
+        this.billingPeriod = billingPeriod;
+        this.maintenanceAmountPaise = maintenanceAmountPaise;
+        this.amountDuePaise = rentAmountPaise + maintenanceAmountPaise;
+        this.amountPaidPaise = 0;
+        this.currency = "INR";
+        this.dueDate = dueDate;
+        this.status = RentStatus.PENDING;
+        this.createdAt = Instant.now().toString();
+        this.updatedAt = this.createdAt;
+    }
     public String getId() { return id; }
     public String getAssignmentId() { return assignmentId; }
     public String getBillingPeriod() { return billingPeriod; }
     public long getAmountDuePaise() { return amountDuePaise; }
+    public long getMaintenanceAmountPaise() { return maintenanceAmountPaise; }
+    public long getRentAmountPaise() { return amountDuePaise - maintenanceAmountPaise; }
     public long getAmountPaidPaise() { return amountPaidPaise; }
     public String getCurrency() { return currency; }
     public String getDueDate() { return dueDate; }

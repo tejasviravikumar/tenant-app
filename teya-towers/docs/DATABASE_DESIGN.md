@@ -4,7 +4,7 @@
 
 PostgreSQL 16+ is a proposed target; confirm deployment version. Use UUID primary keys (`gen_random_uuid()`), `timestamptz` in UTC, `date` for calendar dates, `numeric(12,2)` for currency amounts (currency decision remains open), and `text`/bounded `varchar` for strings. Every table has `created_at timestamptz NOT NULL DEFAULT now()` and, when mutable, `updated_at timestamptz NOT NULL DEFAULT now()` unless listed otherwise. `NOT NULL` is explicit below; other columns are nullable. Never store plaintext passwords, gateway secrets, raw card data or bearer tokens.
 
-The schema is a logical Phase 1 design; Flyway migrations are not part of this documentation task. Enumerated values can be PostgreSQL enums or constrained `text`; use constrained text initially if status evolution is expected.
+The implemented backend initializes its PostgreSQL schema from idempotent `schema.sql`. Enumerated values use constrained `text` and money is stored as integer paise.
 
 ## Entities and columns
 

@@ -6,7 +6,7 @@ export function SectionTitle({ title, note, onPress }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, marginBottom: 9 }}>
       <Text style={{ color: colors.ink, fontSize: 15, fontWeight: '700' }}>{title}</Text>
-      {note ? (onPress ? <TouchableOpacity onPress={onPress} accessibilityRole="button"><Text style={{ color: colors.leaf, fontSize: 11, fontWeight: '600' }}>{note}</Text></TouchableOpacity> : <Text style={{ color: colors.leaf, fontSize: 11, fontWeight: '600' }}>{note}</Text>) : null}
+      {note ? (onPress ? <TouchableOpacity onPress={onPress} accessibilityRole="button" style={{ paddingHorizontal: 8, paddingVertical: 6, marginRight: -8 }}><Text style={{ color: colors.leaf, fontSize: 11, fontWeight: '600' }}>{note}</Text></TouchableOpacity> : <Text style={{ color: colors.leaf, fontSize: 11, fontWeight: '600' }}>{note}</Text>) : null}
     </View>
   );
 }

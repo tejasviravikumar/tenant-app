@@ -126,7 +126,7 @@ class PaymentServiceTest {
         RentRecord rent = mock(RentRecord.class);
         TenantAssignment assignment = mock(TenantAssignment.class);
         UserAccount tenant = mock(UserAccount.class);
-        when(payments.findById("payment-1")).thenReturn(Optional.of(pending), Optional.of(verified));
+        when(payments.findById("payment-1")).thenReturn(Optional.of(pending)).thenReturn(Optional.of(verified));
         when(payments.reviewPending(eq("payment-1"), eq("VERIFIED"), eq("owner-1"), anyString(), eq("Checked"), eq(null)))
                 .thenReturn(1);
         when(rentRecords.findById("rent-1")).thenReturn(Optional.of(rent));
@@ -172,7 +172,7 @@ class PaymentServiceTest {
         RentRecord rent = mock(RentRecord.class);
         TenantAssignment assignment = mock(TenantAssignment.class);
         UserAccount tenant = mock(UserAccount.class);
-        when(payments.findById("payment-1")).thenReturn(Optional.of(pending), Optional.of(rejected));
+        when(payments.findById("payment-1")).thenReturn(Optional.of(pending)).thenReturn(Optional.of(rejected));
         when(payments.reviewPending(eq("payment-1"), eq("REJECTED"), eq("owner-1"), anyString(), eq(null), eq("Wrong rent amount")))
                 .thenReturn(1);
         when(rentRecords.findById("rent-1")).thenReturn(Optional.of(rent));

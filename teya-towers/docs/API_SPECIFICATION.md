@@ -27,6 +27,9 @@ Unless noted, responses are `200` for reads/updates, `201` for creation, and sta
 | Method and URL | Purpose / role | Request → response | Validation and possible codes |
 |---|---|---|---|
 | GET `/admin/users` | Search/list accounts; Admin | Filters `role,status,q` → paginated user summaries | Valid filters; redact auth data; `200,400,401,403` |
+| POST `/admin/users` | Create Tenant, Owner, or Admin account; Admin | `{fullName,email,phone,role}` → one-time temporary credential and account profile | Unique email/phone; authenticated Admin only; force password update; `201,400,401,403,409,422` |
+| GET `/owner/property` | View houses, active assignments, rent breakdowns, and tenant profiles awaiting approval; Owner | — → property snapshot | Owner only; `200,401,403` |
+| POST `/owner/property/tenants/{tenantId}/approval` | Approve tenant and create house assignment; Owner | `{houseCode,securityDepositAmount}` → updated property snapshot | Pending tenant and vacant house required; deposit is non-negative INR with at most two decimal places; `200,400,401,403,404,409` |
 | GET `/admin/users/{userId}` | Account detail; Admin | — → account profile/status/timestamps | Existing user; no password/session secrets; `200,401,403,404` |
 | POST `/admin/tenants` | Create/invite Tenant; Admin | `{fullName,email,phone?}` → `{id,role,accountStatus:"INVITED",invitationStatus}` | Unique normalized contact, valid data; creates invitation, not house assignment; `201,400,401,403,409,422` |
 | POST `/admin/users/{userId}/password-reset-requests` | Send secure reset; Admin | `{}` → `{status:"REQUESTED"}` | Existing manageable account; Admin never supplies/views password; `202,401,403,404,409` |
@@ -140,8 +143,7 @@ Unless noted, responses are `200` for reads/updates, `201` for creation, and sta
 |---|---|---|---|
 | GET `/tenant/me/additional-charges` | Own charges/balances; Tenant | Filter `status`; page → charges | Caller scope; `200,400,401,403` |
 | POST `/tenant/me/additional-charges/{chargeId}/payment-attempts` | Pay charge; Tenant | `{idempotencyKey,returnUrl?}` → payment checkout data | Own outstanding charge; amount server-calculated; `201,400,401,403,404,409,422,502` |
-| POST `/tenant/me/move-out-requests` | Submit move-out request; Tenant | `{requestedMoveOutDate,reason}` → request | Active assignment, valid date/reason; notice policy pending; `201,400,401,403,409,422` |
-| GET `/tenant/me/move-out-requests` | Track own request; Tenant | — → own request list/status | Caller scope; `200,401,403` |
+| POST `/tenant/move-out-requests` | Submit move-out request; Tenant | `{requestedDate,reason?}` → request summary | Active assignment required; date at least 30 days away; saves request and notifies active Owners; `200,400,401,403,409` |
 | GET `/tenant/me/refunds` | Track own deposit settlement/refund; Tenant | — → settlement/refund statuses and amounts | Caller scope; no owner actions; `200,401,403` |
 
 ## 15. Tenant – Technical Support

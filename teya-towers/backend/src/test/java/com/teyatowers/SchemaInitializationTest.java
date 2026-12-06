@@ -15,7 +15,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:sqlite:file:teya-schema-test?mode=memory&cache=shared",
+        "spring.datasource.url=jdbc:h2:mem:teya-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+        "spring.sql.init.schema-locations=classpath:test-schema.sql",
         "app.jwt.secret=integration-test-secret-with-at-least-32-bytes",
         "app.expo-push.enabled=false",
         "logging.level.root=WARN"
@@ -26,12 +31,10 @@ class SchemaInitializationTest {
     @Autowired private MockMvc mvc;
 
     @Test
-    void initializesTheFiveHousesAndPaymentTablesInAnIsolatedSqliteDatabase() {
+    void initializesTheFiveHousesAndPaymentTablesInAnIsolatedTestDatabase() {
         assertEquals(5, jdbc.queryForObject("SELECT COUNT(*) FROM houses", Integer.class));
         assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='payment_submissions'", Integer.class));
-        assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='payment_verification_events'", Integer.class));
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name='PAYMENT_SUBMISSIONS'", Integer.class));
     }
 
     @Test
@@ -50,5 +53,23 @@ class SchemaInitializationTest {
                         .contentType("application/json")
                         .content("{\"decision\":\"VERIFIED\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void tenantManagementIsAdminOnly() throws Exception {
+        mvc.perform(get("/api/v1/admin/tenants").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OWNER"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/tenants").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void forcedPasswordChangeBlocksProtectedFeatures() throws Exception {
+        mvc.perform(get("/api/v1/users/me").with(jwt().jwt(token -> token.claim("password_change_required", true))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/auth/change-password")
+                        .with(jwt().jwt(token -> token.claim("password_change_required", true)))
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }

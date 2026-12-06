@@ -1,7 +1,6 @@
 package com.teyatowers.notification;
 
 import com.teyatowers.common.ApiException;
-import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -26,9 +25,16 @@ public class NotificationService {
         return item;
     }
 
+    @Transactional
+    public void notifyTenantApproval(String ownerId, String tenantId, String tenantName) {
+        if (notifications.existsByRecipientUserIdAndCategoryAndResourceId(ownerId, "TENANT_APPROVAL", tenantId)) return;
+        create(ownerId, "TENANT_APPROVAL", "Tenant approval needed",
+                tenantName + " is waiting for you to review and approve their tenant profile.", "TENANT", tenantId);
+    }
+
     @Transactional(readOnly = true)
     public NotificationDtos.NotificationList list(String userId) {
-        List<NotificationDtos.NotificationView> items = notifications.findAllByRecipientUserIdOrderByCreatedAtDesc(userId)
+        List<NotificationDtos.NotificationView> items = notifications.findAllByRecipientUserIdAndReadAtIsNullOrderByCreatedAtDesc(userId)
                 .stream().map(NotificationDtos.NotificationView::from).toList();
         return new NotificationDtos.NotificationList(notifications.countByRecipientUserIdAndReadAtIsNull(userId), items);
     }

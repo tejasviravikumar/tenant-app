@@ -177,7 +177,6 @@ const roleTabs: Record<Role, { label: string; icon: IconName }[]> = {
   Owner: [
     { label: "Overview", icon: "chart" },
     { label: "Property", icon: "building" },
-    { label: "Reports", icon: "activity" },
     { label: "Profile", icon: "user" },
   ],
   Admin: [
@@ -989,7 +988,6 @@ function Houses({ openPanel }: { openPanel: OpenPanel }) {
                     ["Occupant", h[2]],
                     ["Current status", h[3]],
                     ["Monthly rent", i === 4 ? "₹26,000" : "₹22,000"],
-                    ["Furnishing", i === 4 ? "Semi-furnished" : "Furnished"],
                   ],
                   primaryLabel: i === 4 ? "Assign tenant" : undefined,
                   fields:
@@ -1011,123 +1009,12 @@ function Houses({ openPanel }: { openPanel: OpenPanel }) {
               <h3>{h[2]}</h3>
               <Status tone={i === 0 ? "amber" : i === 4 ? "blue" : "green"}>{h[3]}</Status>
               <div className="rent-line">
-                <span>{i === 4 ? "Semi-furnished" : "Furnished · Deposit ₹66K"}</span>
+                <span>{i === 4 ? "Vacant" : "Deposit ₹66K"}</span>
                 <b>{i === 4 ? "₹26,000" : "₹22,000"}</b>
               </div>
             </button>
           ))}
       </div>
-    </div>
-  );
-}
-
-function OwnerReports({
-  openPanel,
-  download,
-}: {
-  openPanel: OpenPanel;
-  download: (name: string, content: string) => void;
-}) {
-  const [tab, setTab] = useState("Monthly");
-  return (
-    <div className="page">
-      <div className="page-heading">
-        <span>FINANCIAL REPORTING</span>
-        <h1>Reports</h1>
-        <p>Collection and expense summaries for June 2025.</p>
-      </div>
-      <section className="report-hero">
-        <span>NET COLLECTION</span>
-        <h2>₹82,350</h2>
-        <p>₹88,000 collected minus ₹5,650 expenses</p>
-        <div className="meter">
-          <i style={{ width: "80%" }} />
-        </div>
-        <small>80% of ₹1,10,000 expected rent</small>
-      </section>
-      <div className="segmented">
-        {["Monthly", "Payments", "Expenses"].map((item) => (
-          <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
-            {item}
-          </button>
-        ))}
-      </div>
-      <SectionTitle
-        title={
-          tab === "Monthly"
-            ? "Collection trend"
-            : tab === "Payments"
-              ? "Payment summary"
-              : "Expense summary"
-        }
-        action="Jun 2025"
-        onAction={() =>
-          openPanel({
-            title: "Report period",
-            description: "Choose a month for this report.",
-            icon: "calendar",
-            fields: [{ label: "Month", options: ["June 2025", "May 2025", "April 2025"] }],
-            primaryLabel: "Update report",
-            successMessage: "Report period updated",
-          })
-        }
-      />
-      <article className="report-chart">
-        <div className="report-bars">
-          {[68, 76, 72, 84, 88, 80].map((v, i) => (
-            <span key={i}>
-              <i style={{ height: `${v}%` }} />
-              <small>{["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i]}</small>
-            </span>
-          ))}
-        </div>
-      </article>
-      <SectionTitle title="Unit summary" />
-      <div className="list-card">
-        {["GF1", "GF2", "FF1", "FF2", "SF2"].map((unit, i) => (
-          <button
-            className="report-row"
-            key={unit}
-            onClick={() =>
-              openPanel({
-                title: `${unit} collection summary`,
-                description:
-                  i === 4 ? "This unit is currently vacant." : "June 2025 payment details.",
-                icon: "chart",
-                rows:
-                  i === 4
-                    ? [
-                        ["Occupancy", "Vacant"],
-                        ["Expected rent", "₹26,000"],
-                      ]
-                    : [
-                        ["Collected", "₹22,000"],
-                        ["Payment method", "UPI"],
-                        ["Receipt status", "Issued"],
-                      ],
-              })
-            }
-          >
-            <span className="house-code">{unit}</span>
-            <span>
-              <b>{i === 4 ? "Vacant" : "₹22,000 collected"}</b>
-              <small>{i === 4 ? "No tenant assigned" : "Paid by UPI · Receipt issued"}</small>
-            </span>
-            <Status tone={i === 4 ? "blue" : "green"}>{i === 4 ? "Vacant" : "Paid"}</Status>
-          </button>
-        ))}
-      </div>
-      <button
-        className="secondary download-report"
-        onClick={() =>
-          download(
-            "teya-towers-june-2025.csv",
-            "Unit,Status,Amount\nGF1,Paid,22000\nGF2,Pending,22000\nFF1,Paid,22000\nFF2,Paid,22000\nSF2,Vacant,0\n",
-          )
-        }
-      >
-        <Icon name="download" size={16} /> Download monthly CSV report
-      </button>
     </div>
   );
 }
@@ -1627,7 +1514,7 @@ function Profile({
             : label.startsWith("Password")
               ? [
                   { label: "Current password", placeholder: "Enter current password" },
-                  { label: "New password", placeholder: "At least 8 characters" },
+                  { label: "New password", placeholder: "At least 6 characters" },
                 ]
               : [
                   { label: "Full name", placeholder: name },
@@ -2090,15 +1977,6 @@ export default function App() {
     localStorage.setItem("teya-onboarding-v2", "complete");
     setTour(false);
   };
-  const download = (name: string, content: string) => {
-    const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
-    setToast("Report downloaded");
-  };
 
   const renderPage = () => {
     if (active === "Profile")
@@ -2114,7 +1992,6 @@ export default function App() {
     }
     if (role === "Owner") {
       if (active === "Property") return <Houses openPanel={setPanel} />;
-      if (active === "Reports") return <OwnerReports openPanel={setPanel} download={download} />;
       return <OwnerOverview navigate={navigate} openPanel={setPanel} />;
     }
     if (active === "Users") return <Users openPanel={setPanel} />;

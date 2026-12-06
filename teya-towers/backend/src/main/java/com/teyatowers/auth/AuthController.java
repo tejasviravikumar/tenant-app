@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,10 +22,12 @@ import static com.teyatowers.auth.AuthDtos.UserSummary;
 public class AuthController {
     private final AuthService authService;
     private final UserAccountRepository users;
+    private final PasswordResetService passwordResets;
 
-    public AuthController(AuthService authService, UserAccountRepository users) {
+    public AuthController(AuthService authService, UserAccountRepository users, PasswordResetService passwordResets) {
         this.authService = authService;
         this.users = users;
+        this.passwordResets = passwordResets;
     }
 
     @PostMapping("/auth/login")
@@ -37,6 +40,15 @@ public class AuthController {
         return authService.refresh(request.refreshToken());
     }
 
+    @PostMapping("/auth/password-reset-requests") @ResponseStatus(HttpStatus.ACCEPTED)
+    public void requestPasswordReset(@Valid @RequestBody AuthDtos.PasswordResetRequest request) { passwordResets.request(request.email()); }
+
+    @PostMapping("/auth/password-reset") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody AuthDtos.OtpPasswordResetRequest request) { passwordResets.reset(request); }
+
+    @PostMapping("/auth/change-password") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AuthDtos.PasswordChangeRequest request) { authService.changePassword(jwt.getSubject(),request); }
+
     @PostMapping("/auth/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal Jwt jwt) {
@@ -48,5 +60,10 @@ public class AuthController {
         UserAccount user = users.findById(jwt.getSubject())
                 .orElseThrow(() -> com.teyatowers.common.ApiException.notFound("User not found."));
         return UserSummary.from(user);
+    }
+
+    @PatchMapping("/users/me")
+    public UserSummary updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AuthDtos.ProfileUpdateRequest request) {
+        return authService.updateProfile(jwt.getSubject(), request);
     }
 }

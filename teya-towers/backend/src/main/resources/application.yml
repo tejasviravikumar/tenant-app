@@ -6,20 +6,26 @@ server:
     include-stacktrace: never
 
 spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:./backend/.env[.properties]
+      - optional:file:./teya-towers/backend/.env[.properties]
   application:
     name: teya-towers-api
   datasource:
-    url: ${DATABASE_URL:jdbc:sqlite:./teya-towers.db}
-    driver-class-name: org.sqlite.JDBC
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/teya_towers}
+    driver-class-name: org.postgresql.Driver
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:}
     hikari:
-      maximum-pool-size: 1
-      connection-init-sql: PRAGMA foreign_keys=ON
+      maximum-pool-size: 5
   sql:
     init:
       mode: always
       schema-locations: classpath:schema.sql
   jpa:
-    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
       ddl-auto: none
     open-in-view: false
@@ -42,6 +48,9 @@ management:
       show-details: never
 
 app:
+  email:
+    resend-api-key: ${RESEND_API_KEY:}
+    from-address: ${EMAIL_FROM_ADDRESS:}
   jwt:
     issuer: teya-towers-api
     secret: ${JWT_SECRET:}

@@ -47,6 +47,10 @@ public class SupabaseStorageService {
     }
 
     public String createSignedReadUrl(String objectKey) {
+        return createSignedReadUrl(objectKey, properties.getSignedUrlSeconds());
+    }
+
+    public String createSignedReadUrl(String objectKey, int expiresInSeconds) {
         requireConfigured();
         try {
             JsonNode response = restClient.post()
@@ -56,7 +60,7 @@ public class SupabaseStorageService {
                         headers.setBearerAuth(properties.getServiceRoleKey());
                     })
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("expiresIn", properties.getSignedUrlSeconds()))
+                    .body(Map.of("expiresIn", expiresInSeconds))
                     .retrieve()
                     .body(JsonNode.class);
             String signedPath = response == null ? null : response.path("signedURL").asText(null);

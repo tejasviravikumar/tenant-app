@@ -40,8 +40,8 @@ public class BootstrapAccounts implements ApplicationRunner {
     private void provision(UserRole role, String email, String name, String password) {
         boolean anyConfigured = notBlank(email) || notBlank(name) || notBlank(password);
         if (!anyConfigured) return;
-        if (!notBlank(email) || !notBlank(name) || !notBlank(password) || password.length() < 12) {
-            throw new IllegalStateException("Each configured bootstrap account requires email, name, and a password of at least 12 characters.");
+        if (!notBlank(email) || !notBlank(name) || !notBlank(password) || password.length() < 6) {
+            throw new IllegalStateException("Each configured bootstrap account requires email, name, and a password of at least 6 characters.");
         }
         var existing = users.findByEmailIgnoreCase(email.trim());
         if (existing.isPresent()) {

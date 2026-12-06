@@ -37,6 +37,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class PaymentService {
     private static final long QR_MAX_BYTES = 5L * 1024 * 1024;
     private static final long PROOF_MAX_BYTES = 10L * 1024 * 1024;
+    private static final int QR_SIGNED_URL_SECONDS = 86400;
     private static final String CURRENCY = "INR";
     private final TenantAssignmentRepository assignments;
     private final RentRecordRepository rentRecords;
@@ -72,7 +73,7 @@ public class PaymentService {
     public PaymentDtos.TenantPaymentsResponse tenantPayments(String tenantId) {
         PaymentDtos.QrCode qr = paymentSettings.findById(1)
                 .filter(settings -> settings.getQrObjectKey() != null)
-                .map(settings -> new PaymentDtos.QrCode(storage.createSignedReadUrl(settings.getQrObjectKey()), settings.getUpiId(), 60))
+                .map(settings -> new PaymentDtos.QrCode(storage.createSignedReadUrl(settings.getQrObjectKey(), QR_SIGNED_URL_SECONDS), settings.getUpiId(), QR_SIGNED_URL_SECONDS))
                 .orElse(null);
         TenantAssignment active = assignments.findFirstByTenantUserIdAndStatus(tenantId, AssignmentStatus.ACTIVE).orElse(null);
         List<PaymentDtos.RentRecordView> rentViews = active == null ? List.of()
@@ -81,7 +82,8 @@ public class PaymentService {
                     .map(record -> rentView(record, active.getHouseCode())).toList();
         List<PaymentDtos.PaymentSubmissionView> history = payments.findAllByTenantUserIdOrderBySubmittedAtDesc(tenantId)
                 .stream().map(payment -> submissionView(payment, false, true)).toList();
-        return new PaymentDtos.TenantPaymentsResponse(qr, rentViews, history);
+        BigDecimal deposit = active == null ? null : fromPaise(active.getSecurityDepositPaise());
+        return new PaymentDtos.TenantPaymentsResponse(qr, deposit, rentViews, history);
     }
 
     @Transactional
@@ -101,7 +103,7 @@ public class PaymentService {
             if (previous != null && !previous.equals(key)) {
                 // Keep old private objects for recovery; no old object key is exposed to clients.
             }
-            return new PaymentDtos.UploadedQr(settings.getUpiId(), storage.createSignedReadUrl(key), 60);
+            return new PaymentDtos.UploadedQr(settings.getUpiId(), storage.createSignedReadUrl(key, QR_SIGNED_URL_SECONDS), QR_SIGNED_URL_SECONDS);
         } catch (RuntimeException exception) {
             storage.deletePrivateObject(key);
             throw exception;
@@ -110,11 +112,12 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PaymentDtos.QrCode ownerQr(String ownerId) {
-        OwnerPaymentSettings settings = paymentSettings.findById(1)
-                .filter(value -> value.getOwnerUserId().equals(ownerId))
-                .orElseThrow(() -> ApiException.notFound("The owner's UPI QR code has not been configured."));
-        if (settings.getQrObjectKey() == null) throw ApiException.notFound("The owner's UPI QR code has not been configured.");
-        return new PaymentDtos.QrCode(storage.createSignedReadUrl(settings.getQrObjectKey()), settings.getUpiId(), 60);
+        OwnerPaymentSettings settings = paymentSettings.findById(1).orElse(null);
+        if (settings == null || settings.getQrObjectKey() == null) return null;
+        if (!settings.getOwnerUserId().equals(ownerId)) {
+            throw ApiException.forbidden("Only the configured house owner can view the UPI QR code.");
+        }
+        return new PaymentDtos.QrCode(storage.createSignedReadUrl(settings.getQrObjectKey(), QR_SIGNED_URL_SECONDS), settings.getUpiId(), QR_SIGNED_URL_SECONDS);
     }
 
     @Transactional(readOnly = true)
@@ -240,7 +243,8 @@ public class PaymentService {
 
     private PaymentDtos.RentRecordView rentView(RentRecord record, String houseCode) {
         return new PaymentDtos.RentRecordView(record.getId(), houseCode, record.getBillingPeriod(), fromPaise(record.getAmountDuePaise()),
-                fromPaise(record.getAmountPaidPaise()), fromPaise(record.balancePaise()), record.getCurrency(), record.getDueDate(), record.getStatus().name());
+                fromPaise(record.getAmountPaidPaise()), fromPaise(record.balancePaise()), fromPaise(record.getRentAmountPaise()),
+                fromPaise(record.getMaintenanceAmountPaise()), record.getCurrency(), record.getDueDate(), record.getStatus().name());
     }
 
     private PaymentDtos.PaymentSubmissionView submissionView(PaymentSubmission item, boolean includeTenant, boolean includeProof) {

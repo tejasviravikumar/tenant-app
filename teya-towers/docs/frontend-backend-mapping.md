@@ -44,7 +44,7 @@ This document maps the current Expo app under `mobile/` to the backend requested
 ## Current local state and gaps
 
 - `PreviewDataContext.js` owns houses, rent history, requests, charges, payments, expenses, notices, move-outs and refund drafts in React state. Reloading loses changes; there are no server calls.
-- Local catalog currently uses `GF1`, `GF2`, `FF1`, `FF2`, `SF2`. The backend prompt overrides this to exactly `GF`, `GF2`, `FF1`, `FF2`, `SF2`; seed only those five IDs and resolve the tenant's default house before integration.
+- The frontend and backend use the same five house IDs: `GF1`, `GF2`, `FF1`, `FF2`, `SF2`.
 - The app has no image picker/upload, QR display, payment proof form, receipt viewer, ticket creation/reply screen, user-management form, notification inbox, or Expo push-token registration flow.
 - `LoadingState` and `ErrorState` components exist but the current screens do not use them for API requests. Implement request loading, empty, retryable error, and success feedback when integrating.
 - Screen labels and input date formats use local display formats. API contracts should use ISO dates (`YYYY-MM-DD`) and the mobile adapter should format them for display.
@@ -52,19 +52,19 @@ This document maps the current Expo app under `mobile/` to the backend requested
 
 ## Backend implementation sequence
 
-1. Confirm the SQLite data model and seed the five required houses; use exact integer-paise storage and UUIDs. The user requested no Flyway; initialize the current schema through idempotent `schema.sql`.
+1. Confirm the PostgreSQL data model and seed the five required houses; use exact integer-paise storage and UUIDs. Initialize the current schema through idempotent `schema.sql` (no Flyway).
 2. Add JWT login, authenticated profile, logout/session invalidation, password hashing, role authorization, validation and consistent error responses. Provision Owner/Admin through a controlled bootstrap process; do not add public privileged registration.
 3. Add house catalog, tenant account creation, assignment/history, deposit and effective-dated rent APIs.
 4. Add idempotent monthly rent generation and manual UPI proof submission/review; only Owner verification changes a rent obligation to paid. The current payment slice has private Supabase Storage URLs, PENDING/VERIFIED/REJECTED transitions, owner/tenant notifications, and verification audit events.
 5. Add maintenance, move-out, deposit settlement/refund state, announcements, notifications/devices, support and Owner/Admin dashboards.
 6. Add automated tests for roles, tenant isolation, assignment conflicts, rent idempotency, payment verification and workflow transitions.
 7. Integrate the mobile screens through a shared API client and secure token storage without redesigning the UI; add the missing UI flows only where the backend requirements need them.
-8. Prepare deployment after choosing persistent storage. Render Free has ephemeral disk, so SQLite must not be placed there as persistent production data; choose a genuinely persistent free arrangement or an alternative database only after explaining the tradeoff.
+8. Prepare deployment with PostgreSQL connection secrets supplied through the hosting environment.
 
 ## Decisions and conflicts to resolve during implementation
 
-- The prompt selects SQLite, while `docs/ARCHITECTURE.md` and `docs/DATABASE_DESIGN.md` currently say PostgreSQL. This backend should follow SQLite; update the older docs as schema implementation proceeds.
-- The prompt's catalog selects `GF`; current code and older requirements select `GF1`. Use `GF` as requested and update the mobile constant/preview data during frontend integration.
+- PostgreSQL is the selected database. The backend uses `DATABASE_URL` and a PostgreSQL JDBC URL; the current SQL initializer is idempotent and no migration framework is included.
+- The canonical first house ID is `GF1` across the backend and mobile preview catalog.
 - The current UI exposes Admin announcement creation, contrary to the prompt's Admin restrictions. Keep announcement writes Owner-only unless this is explicitly changed.
 - Manual UPI is the selected payment workflow. No payment gateway is in scope. Screenshot and QR uploads use a private Supabase Storage bucket; the server keeps the service-role secret and issues short-lived signed read URLs.
 - Push notifications require Expo token registration and a delivery provider; the UI currently has no registration lifecycle. Preserve in-app notifications even when push delivery fails.

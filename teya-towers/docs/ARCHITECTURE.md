@@ -4,10 +4,10 @@
 
 - Mobile: React Native + Expo, JavaScript (not TypeScript).
 - API: Java 21 + Spring Boot REST services.
-- Persistence: PostgreSQL; Flyway migrations.
+- Persistence: PostgreSQL; idempotent `schema.sql` initialization, without a migration framework.
 - Authentication: Spring Security and short-lived JWT access tokens, with a revocable refresh/session strategy to be selected during implementation.
 - Mobile API client: Axios. Store credentials/tokens with Expo SecureStore, never ordinary async storage.
-- Payments: provider-neutral adapter designed to support Cashfree; final gateway/provider setup remains open.
+- Payments: manual UPI QR and owner-reviewed proof; no payment gateway.
 
 ## High-level architecture
 
@@ -19,9 +19,8 @@ flowchart LR
   SEC --> MOD[Application modules]
   MOD --> DB[(PostgreSQL)]
   MOD --> OBJ[Private object storage\nprovider TBD]
-  MOD --> PAY[PaymentGateway interface]
-  PAY --> GW[Cashfree adapter / provider TBD]
-  GW -->|signed webhook| API
+  PAY[Tenant UPI app] -->|external transfer| OWNER[Owner UPI account]
+  M -->|payment proof| API
   JOB[Scheduled rent generator] --> MOD
   MOD --> OUT[Notification/outbox service]
   OUT --> CH[In-app / push / email / SMS\nchannels TBD]
@@ -43,7 +42,7 @@ com.teyatowers
   users/               Admin account management, profile
   property/            houses, assignments, rent history, deposits
   billing/             rent generation, rent records, additional charges
-  payments/             gateway abstraction, attempts, webhook verification
+  payments/             QR settings, submissions, owner verification and history
   moveout/              requests, settlement, refunds
   maintenance/          physical requests and expenses
   support/              technical tickets and replies
@@ -54,7 +53,7 @@ com.teyatowers
   common/               error envelope, validation, IDs, clock, pagination
 ```
 
-Modules own their business rules and repositories. Controllers validate transport shape, services enforce policy/transactions, repositories persist, and gateway/storage/notification integrations sit behind interfaces. Avoid exposing JPA entities as API DTOs.
+Modules own their business rules and repositories. Controllers validate transport shape, services enforce policy/transactions, and repositories persist. Avoid exposing JPA entities as API DTOs.
 
 ## Authentication and authorization
 
@@ -67,11 +66,11 @@ Modules own their business rules and repositories. Controllers validate transpor
 
 ## Payment verification architecture
 
-Define `PaymentGateway` operations such as create payment order, verify webhook/signature, fetch transaction, initiate refund and verify refund status. Implement a Cashfree adapter when provider is finalized. The mobile app never receives gateway secrets and cannot assert success. Backend creates an amount-bound order, validates callback signature and provider-side order/payment state, then records success in a transaction. Webhooks are authenticated, deduplicated and idempotent; stale attempts are reconciled by provider query/job. Use idempotency keys and never log sensitive gateway payloads. Receipt generation follows verified payment only. Refund approval is an internal business state; provider refund execution and final confirmation are separate.
+The tenant scans the owner's private QR code in an external UPI application, pays externally, and submits an image of the transaction. Submission starts as `PENDING`; only the owner can verify or reject it. A screenshot upload never changes rent. Approval and the rent balance update commit in one transaction. Rejections and verification actions remain in history. No gateway, autopay or mandate is used.
 
 ## File storage architecture
 
-Keep tenant maintenance photos and support screenshots in private object storage (provider unresolved). API authorizes upload against the user's request/ticket and issues short-lived scoped signed URLs or proxies upload. Persist opaque object keys, validate MIME/size, inspect file content, use randomized keys, prevent public bucket access, and issue short-lived download URLs only after record-level authorization. Apply retention/deletion policy after it is confirmed. Do not store large blobs in PostgreSQL.
+Keep payment screenshots and the owner QR image in a private Supabase Storage bucket. The API validates MIME/size, persists opaque randomized object keys, and issues short-lived signed URLs only after role and ownership checks. Do not store large blobs in PostgreSQL.
 
 ## Notification architecture
 
@@ -90,8 +89,8 @@ Return a consistent JSON error envelope with stable code, safe message, field er
 - Enforce TLS, strict CORS for known clients, input validation, output encoding and rate limits on login/reset/payment initiation.
 - Apply least-privilege DB/service credentials; validate role plus resource ownership on every endpoint.
 - Use prepared queries/ORM parameters; prevent IDOR by scoping object lookup to authenticated user/property.
-- Store password hashes only; protect signing and gateway keys in managed secrets, rotate them, never bundle into mobile app.
-- Verify payment/refund webhooks cryptographically and reconcile amounts, currency, order ID and state with provider.
+- Store password hashes only; protect signing and Supabase service keys in managed secrets, never bundle them into the mobile app.
+- Verify UPI payment proof manually; never treat screenshot upload as proof of approval.
 - Protect uploads against malware/content spoofing, path traversal and public exposure.
 - Keep financial and audit history immutable; use DB transactions for multi-row financial/property operations.
 - Make scheduled generation, callbacks, retries and refund commands idempotent.

@@ -4,7 +4,6 @@ import com.teyatowers.common.ApiException;
 import com.teyatowers.user.AccountStatus;
 import com.teyatowers.user.UserAccount;
 import com.teyatowers.user.UserAccountRepository;
-import com.teyatowers.user.UserRole;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -86,6 +85,32 @@ public class AuthService {
                 .ifPresent(AuthSession::revoke);
     }
 
+    @Transactional
+    public void changePassword(String userId, AuthDtos.PasswordChangeRequest request) {
+        UserAccount user = users.findById(userId).filter(u -> u.getAccountStatus() == AccountStatus.ACTIVE).orElseThrow(ApiException::unauthorized);
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) throw ApiException.unauthorized();
+        if (request.newPassword().length() < 6) throw new ApiException(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,"WEAK_PASSWORD","Password must contain at least 6 characters.");
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        sessions.revokeAllActiveByUserId(userId, Instant.now().toString());
+    }
+
+    @Transactional
+    public AuthDtos.UserSummary updateProfile(String userId, AuthDtos.ProfileUpdateRequest request) {
+        UserAccount user = users.findById(userId).filter(u -> u.getAccountStatus() == AccountStatus.ACTIVE).orElseThrow(ApiException::unauthorized);
+        if (request.email() != null) {
+            String email = request.email().trim().toLowerCase();
+            if (email.isBlank()) throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST,"VALIDATION_ERROR","Email cannot be blank.");
+            users.findByEmailIgnoreCase(email).filter(other -> !other.getId().equals(userId)).ifPresent(other -> { throw ApiException.conflict("Email is already in use."); });
+            user.setEmail(email);
+        }
+        if (request.fullName() != null) {
+            if (request.fullName().isBlank()) throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST,"VALIDATION_ERROR","Full name cannot be blank.");
+            user.setFullName(request.fullName());
+        }
+        if (request.phone() != null) user.setPhone(request.phone());
+        return AuthDtos.UserSummary.from(user);
+    }
+
     private TokenResponse tokenResponse(UserAccount user, AuthSession session, String refreshToken) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(accessMinutes, ChronoUnit.MINUTES);
@@ -97,6 +122,7 @@ public class AuthService {
                 .id(UUID.randomUUID().toString())
                 .claim("sid", session.getId())
                 .claim("role", user.getRole().name())
+                .claim("password_change_required", user.isPasswordChangeRequired())
                 .build();
         String access = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
         return new TokenResponse(access, refreshToken, "Bearer", accessMinutes * 60, UserSummary.from(user));

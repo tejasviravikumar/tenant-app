@@ -34,6 +34,10 @@ public class UserAccount {
     private String updatedAt;
     @Column(name = "last_login_at")
     private String lastLoginAt;
+    @Column(name = "password_change_required", nullable = false)
+    private boolean passwordChangeRequired;
+    @Column(name = "deleted_at")
+    private String deletedAt;
 
     protected UserAccount() {}
 
@@ -62,4 +66,14 @@ public class UserAccount {
     public AccountStatus getAccountStatus() { return accountStatus; }
     public String getLastLoginAt() { return lastLoginAt; }
     public void setLastLoginAt(String value) { lastLoginAt = value; }
+    public boolean isPasswordChangeRequired() { return passwordChangeRequired; }
+    public String getDeletedAt() { return deletedAt; }
+    public void requirePasswordChange() { passwordChangeRequired = true; }
+    public void activate() { accountStatus = AccountStatus.ACTIVE; }
+    public void setEmail(String value) { email = value.trim().toLowerCase(); }
+    public void setFullName(String value) { fullName = value.trim(); }
+    public void setPhone(String value) { phone = value == null || value.isBlank() ? null : value.trim(); }
+    public void setPasswordHash(String value) { passwordHash = value; passwordChangeRequired = false; }
+    public void setTemporaryPasswordHash(String value) { passwordHash = value; passwordChangeRequired = true; }
+    public void softDelete() { accountStatus = AccountStatus.DISABLED; deletedAt = Instant.now().toString(); }
 }
