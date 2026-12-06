@@ -15,6 +15,30 @@ mvn spring-boot:run
 
 Paste your database URL into `teya-towers/backend/.env`, on the `DATABASE_URL=...` line. Put its username and password on the `DATABASE_USERNAME` and `DATABASE_PASSWORD` lines. In production, set these as host environment variables instead of committing `.env`. Use JDBC format, for example `jdbc:postgresql://HOST:5432/DATABASE?sslmode=require`.
 
+## Render Docker deployment
+
+Create a Docker Web Service for this repository with root directory `teya-towers/backend` and Dockerfile path `Dockerfile`. The Dockerfile builds the single-module Maven application with Java 21 and runs Maven's test-enabled `package` goal, then runs the executable JAR on Eclipse Temurin 21. The `render` Spring profile is selected by the image; Render's `PORT` is used when supplied and defaults to `10000`. Do not set native Node.js build or start commands for this backend.
+
+Add these variables to the Render service's Environment page. Do not copy `.env` into the image or commit it.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | Supabase PostgreSQL JDBC URL, e.g. `jdbc:postgresql://HOST:5432/postgres?sslmode=require` |
+| `DATABASE_USERNAME` | Yes | Supabase PostgreSQL username |
+| `DATABASE_PASSWORD` | Yes | Supabase PostgreSQL password |
+| `JWT_SECRET` | Yes | At least 32 UTF-8 bytes; used to sign access tokens |
+| `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated exact HTTPS origins for the deployed frontend |
+| `SUPABASE_URL` | Yes | Supabase project URL for private file storage |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-side key for private Supabase Storage; never expose to the frontend |
+| `SUPABASE_STORAGE_BUCKET` | No | Private storage bucket; defaults to `teya-towers-private` |
+| `RESEND_API_KEY` | For email | Resend API key for tenant credentials and password-reset OTPs |
+| `EMAIL_FROM_ADDRESS` | For email | Verified Resend sender address |
+| `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_PASSWORD` | For initial owner | Set all three together to bootstrap an owner; password must be at least 6 characters |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` | For initial admin | Set all three together to bootstrap an admin; password must be at least 6 characters |
+| `EXPO_PUSH_ENABLED` | No | Defaults to `true`; controls Expo push attempts when a device is registered |
+
+The app exposes `GET /actuator/health` for Render health checks. The current project does not use Flyway; it initializes the database with `schema.sql` on every startup (`spring.sql.init.mode: always`). Review that script's idempotent schema and house-code migration against the production database before the first deploy.
+
 Tenant credential and password-reset emails use Resend. Set `RESEND_API_KEY` and `EMAIL_FROM_ADDRESS` in `backend/.env` (the sender address must be verified with Resend). Never commit the API key. Tenant approval remains pending if the credential email cannot be sent.
 
 Tenants submit move-out requests with `POST /api/v1/tenant/move-out-requests` using `{ "requestedDate": "YYYY-MM-DD", "reason": "..." }`. An active house assignment is required and the requested date must be at least 30 days away. The request is saved and each active Owner receives an in-app notification and a push attempt when a device is registered.
