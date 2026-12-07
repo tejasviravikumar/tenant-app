@@ -216,11 +216,42 @@ async function readStoredSession(): Promise<AuthSession | null> {
   }
 }
 
-async function readResponse<T>(response: Response): Promise<T> {
+function logRequestFailure(url: string, error: unknown, status?: number) {
+  const errorName = error instanceof Error ? error.name : "UnknownError";
+  const errorMessage = error instanceof Error ? error.message : "Request failed with a non-Error value.";
+  const diagnostic = {
+    type: "teya-network-diagnostic",
+    url: url.slice(0, 2048),
+    errorName: errorName.slice(0, 128),
+    errorMessage: errorMessage.slice(0, 1500),
+    status: status ?? null,
+  };
+  console.warn("[api] request failed", {
+    url: diagnostic.url,
+    errorName: diagnostic.errorName,
+    errorMessage: diagnostic.errorMessage,
+    status: diagnostic.status,
+  });
+  try {
+    if (typeof window !== "undefined") window.ReactNativeWebView?.postMessage(JSON.stringify(diagnostic));
+  } catch {
+    // Diagnostics must not interfere with the request or login flow.
+  }
+}
+
+async function readResponse<T>(response: Response, requestUrl: string): Promise<T> {
   const text = await response.text();
-  const body = text ? JSON.parse(text) : undefined;
+  let body: { message?: string } | undefined;
+  try {
+    body = text ? JSON.parse(text) as { message?: string } : undefined;
+  } catch (error) {
+    logRequestFailure(requestUrl, error, response.status);
+    throw error;
+  }
   if (!response.ok) {
-    throw new ApiError(body?.message || `Request failed (${response.status}).`, response.status);
+    const error = new ApiError(body?.message || `Request failed (${response.status}).`, response.status);
+    logRequestFailure(requestUrl, error, response.status);
+    throw error;
   }
   return body as T;
 }
@@ -234,13 +265,15 @@ async function rawRequest<T>(path: string, init: RequestInit, token?: string): P
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  const requestUrl = `${API_BASE_URL}${path}`;
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
-  } catch {
+    response = await fetch(requestUrl, { ...init, headers });
+  } catch (error) {
+    logRequestFailure(requestUrl, error);
     throw new ApiError("Can't reach the backend. Check that it is running and that VITE_API_BASE_URL points to an address this device can reach. If the server is running, check the network and CORS settings.");
   }
-  return readResponse<T>(response);
+  return readResponse<T>(response, requestUrl);
 }
 
 async function refreshAccessToken(): Promise<boolean> {

@@ -3,6 +3,7 @@ import { ActivityIndicator, StatusBar, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import * as SecureStore from 'expo-secure-store';
+import TeyaNetworkDiagnostics from './modules/teya-network-diagnostics';
 import attachedUiHtml from './src/generated/attachedUiHtml';
 
 const pageColor = '#e8ebf8';
@@ -27,6 +28,19 @@ export default function App() {
     try {
       message = JSON.parse(event.nativeEvent.data);
     } catch {
+      return;
+    }
+    if (message?.type === 'teya-network-diagnostic') {
+      const { url, errorName, errorMessage, status } = message;
+      if (typeof url !== 'string' || url.length > 2048
+        || typeof errorName !== 'string' || errorName.length > 128
+        || typeof errorMessage !== 'string' || errorMessage.length > 1500
+        || (status !== null && (!Number.isInteger(status) || status < 100 || status > 599))) return;
+      try {
+        TeyaNetworkDiagnostics.logRequestFailure(url, errorName, errorMessage, status);
+      } catch {
+        // Diagnostics must never disrupt the app flow.
+      }
       return;
     }
     if (message?.type !== 'teya-auth-store' || typeof message.id !== 'string') return;
