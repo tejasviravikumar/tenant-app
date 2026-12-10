@@ -55,10 +55,15 @@ public class TenantCredentialEmailService implements OtpDelivery {
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientResponseException exception) {
-            throw ApiException.unavailable("The email could not be sent. Check the email provider configuration and try again.");
+            String providerMessage = exception.getResponseBodyAsString();
+            org.slf4j.LoggerFactory.getLogger(TenantCredentialEmailService.class).error(
+                    "Resend rejected email delivery (HTTP {}). Provider response: {}",
+                    exception.getStatusCode().value(), providerMessage.length() > 1000 ? providerMessage.substring(0, 1000) : providerMessage);
+            throw ApiException.unavailable("Email provider rejected delivery (HTTP " + exception.getStatusCode().value() + "). Check the sender domain and recipient in Resend.");
         } catch (ApiException exception) {
             throw exception;
         } catch (Exception exception) {
+            org.slf4j.LoggerFactory.getLogger(TenantCredentialEmailService.class).error("Email delivery request failed before Resend confirmed acceptance.", exception);
             throw ApiException.unavailable("The email could not be sent. Try again.");
         }
     }

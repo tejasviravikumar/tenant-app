@@ -63,12 +63,14 @@ CREATE TABLE IF NOT EXISTS tenant_assignments (
   tenant_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   move_in_date TEXT NOT NULL,
   security_deposit_paise BIGINT NOT NULL DEFAULT 0 CHECK (security_deposit_paise >= 0),
+  monthly_rent_paise BIGINT NOT NULL DEFAULT 0 CHECK (monthly_rent_paise >= 0),
   effective_end_date TEXT,
   status TEXT NOT NULL CHECK (status IN ('ACTIVE','ENDED')),
   created_at TEXT NOT NULL,
   CHECK (effective_end_date IS NULL OR effective_end_date >= move_in_date)
 );
 ALTER TABLE tenant_assignments ADD COLUMN IF NOT EXISTS security_deposit_paise BIGINT NOT NULL DEFAULT 0 CHECK (security_deposit_paise >= 0);
+ALTER TABLE tenant_assignments ADD COLUMN IF NOT EXISTS monthly_rent_paise BIGINT NOT NULL DEFAULT 0 CHECK (monthly_rent_paise >= 0);
 UPDATE tenant_assignments SET house_code = 'GF1' WHERE house_code = 'GF';
 DELETE FROM houses WHERE house_code = 'GF';
 ALTER TABLE houses ADD CONSTRAINT ck_houses_catalog CHECK (house_code IN ('GF1','GF2','FF1','FF2','SF2'));

@@ -42,3 +42,12 @@ CREATE TABLE payment_submissions (
   tenant_user_id VARCHAR(36) NOT NULL,
   updated_at VARCHAR(40) NOT NULL
 );
+
+CREATE TABLE support_tickets (
+  id VARCHAR(36) PRIMARY KEY,
+  requester_user_id VARCHAR(36) NOT NULL,
+  subject VARCHAR(180) NOT NULL,
+  description VARCHAR(4000) NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  created_at VARCHAR(40) NOT NULL
+);

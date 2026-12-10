@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, backendUrlIsConfigured, login, logout, restoreLogin, type AdminCreatedAccount, type AdminTenant, type ApiRole, type ApiUser, type OwnerPropertyData, type PaymentSubmission, type QrCode, type RentRecord, type TenantPaymentsData } from "./services/api";
+import { api, backendUrlIsConfigured, login, logout, restoreLogin, type AdminCreatedAccount, type AdminTenant, type ApiRole, type ApiUser, type OwnerPropertyData, type PaymentSubmission, type QrCode, type RentRecord, type SupportTicket, type TenantPaymentsData } from "./services/api";
 
 type Role = "Tenant" | "Owner" | "Admin";
 type Panel = {
@@ -7,6 +7,7 @@ type Panel = {
   description: string;
   icon?: IconName;
   rows?: [string, string][];
+  rowActions?: (() => void)[];
   fields?: { label: string; placeholder?: string; options?: string[]; type?: "text" | "date"; min?: string; required?: boolean }[];
   primaryLabel?: string;
   successMessage?: string;
@@ -734,6 +735,7 @@ function Maintenance({
             ],
             primaryLabel: "Submit ticket",
             successMessage: "Technical support ticket submitted",
+            onPrimary: async (values) => { await api.createSupportTicket("TENANT", values["Issue type"] ?? "Technical support", values["What happened?"] ?? ""); },
           })
         }
       >
@@ -844,6 +846,7 @@ function Houses() {
   const [selectedTenantId, setSelectedTenantId] = useState("");
   const [houseCode, setHouseCode] = useState("");
   const [securityDepositAmount, setSecurityDepositAmount] = useState("");
+  const [monthlyRent, setMonthlyRent] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -877,6 +880,7 @@ function Houses() {
     setApprovalMessage("");
     setHouseCode(available[0]?.houseCode ?? "");
     setSecurityDepositAmount("");
+    setMonthlyRent("");
     setError("");
   };
   const approve = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -886,7 +890,7 @@ function Houses() {
     setError("");
     try {
       const approvedName = selectedTenant?.fullName ?? "Tenant";
-      const updated = await api.approveTenant(selectedTenantId, houseCode, Number(securityDepositAmount));
+      const updated = await api.approveTenant(selectedTenantId, houseCode, Number(securityDepositAmount), Number(monthlyRent));
       setApprovalMessage(`${approvedName} is approved and assigned to ${houseCode}.`);
       setProperty(updated);
       setSelectedTenantId("");
@@ -931,6 +935,7 @@ function Houses() {
           <div className="approval-tenant-summary"><span className="pending-tenant-avatar">{selectedTenant.fullName.trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><span><b>{selectedTenant.fullName}</b><small>{selectedTenant.email}</small><small>{selectedTenant.phone ?? "Phone number not provided"}</small></span></div>
           <label className="panel-field approval-house-field"><span>Choose house</span><select required value={houseCode} onChange={(event) => setHouseCode(event.target.value)}>{available.map((house) => <option key={house.houseCode} value={house.houseCode}>{house.houseCode}</option>)}</select></label>
           <label className="panel-field approval-house-field"><span>Advance / security deposit (₹)</span><input required type="number" min="0" step="0.01" inputMode="decimal" value={securityDepositAmount} onChange={(event) => setSecurityDepositAmount(event.target.value)} placeholder="Enter deposit amount" /></label>
+          <label className="panel-field approval-house-field"><span>Monthly rent (₹)</span><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={monthlyRent} onChange={(event) => setMonthlyRent(event.target.value)} placeholder="Enter monthly rent" /></label>
           {!available.length && <div className="api-error">All houses already have an active tenant.</div>}
           <div className="approval-popup-actions"><button className="secondary" type="button" onClick={() => setSelectedTenantId("")}>Cancel</button><button className="primary compact" type="submit" disabled={saving || !available.length}>{saving ? "Approving?" : "Approve"}</button></div>
         </form>
@@ -1178,14 +1183,19 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
 }
 
 function Support() {
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => { api.adminSupportTickets().then(setTickets).catch((reason) => setError(reason instanceof Error ? reason.message : "Tickets could not be loaded.")); }, []);
   return (
     <div className="page">
       <div className="page-heading">
         <span>HELP DESK</span>
         <h1>Support</h1>
-        <p>Support tickets will appear here when ticket tracking is connected.</p>
+        <p>Technical support requests submitted by tenants and owners.</p>
       </div>
-      <div className="list-card empty-state">There are no connected support records to show.</div>
+      {error && <div className="api-error" role="alert">{error}</div>}
+      {!error && tickets.length === 0 && <div className="list-card empty-state">There are no support tickets yet.</div>}
+      {tickets.map((ticket) => <article className="ticket-card" key={ticket.id}><div className="ticket-top"><span>{ticket.requesterName} · {ticket.requesterEmail}</span><Status tone={ticket.status === "RESOLVED" ? "green" : "amber"}>{ticket.status}</Status></div><h3>{ticket.subject}</h3><p>{ticket.description}</p><small>{formatDateTime(ticket.createdAt)}</small></article>)}
     </div>
   );
 }
@@ -1240,9 +1250,10 @@ function Profile({
         title: label,
         description: "Get help with app access or technical issues.",
         icon,
-        fields: [{ label: "Issue", placeholder: "Describe what you need help with" }],
+        fields: [{ label: "Issue", placeholder: "Describe what you need help with", required: true }],
         primaryLabel: "Submit ticket",
         successMessage: "Technical support ticket submitted",
+        onPrimary: async (values) => { await api.createSupportTicket(role === "Owner" ? "OWNER" : "TENANT", "Technical support", values.Issue ?? ""); },
       });
       return;
     }
@@ -1449,7 +1460,7 @@ function ActionSheet({
             {panel.rows.map(([label, value]) => (
               <div key={label}>
                 <span>{label}</span>
-                <b>{value}</b>
+                {panel.rowActions?.[panel.rows!.findIndex((row) => row[0] === label)] ? <button className="secondary" onClick={panel.rowActions[panel.rows!.findIndex((row) => row[0] === label)]}><b>{value}</b></button> : <b>{value}</b>}
               </div>
             ))}
           </div>
@@ -1774,6 +1785,16 @@ export default function App() {
         description: result.unreadCount ? `${result.unreadCount} unread update${result.unreadCount === 1 ? "" : "s"}` : "No unread notifications.",
         icon: "bell",
         rows: rows.length ? rows : [["You're all caught up", "No notifications yet."]],
+        rowActions: result.items.slice(0, 8).map((item) => () => {
+          void api.markNotificationRead(item.id).catch(() => undefined);
+          if (item.resourceType === "TENANT" && role === "Owner") navigate("Property");
+          else if ((item.resourceType === "PAYMENT" || item.resourceType === "PAYMENT_SUBMISSION") && role === "Owner") navigate("Payments");
+          else if (item.resourceType === "MOVE_OUT_REQUEST" && role === "Owner") navigate("Property");
+          else if (item.resourceType === "PAYMENT_SUBMISSION" && role === "Tenant") navigate("Payments");
+          else if (item.resourceType === "SUPPORT_TICKET" && role === "Admin") navigate("Support");
+          else if (item.resourceType === "SUPPORT_TICKET" && role === "Tenant") navigate("Requests");
+          setPanel(null);
+        }),
         primaryLabel: result.unreadCount ? "Mark all as read" : "Done",
         successMessage: "Notifications cleared",
         onPrimary: result.unreadCount ? () => {

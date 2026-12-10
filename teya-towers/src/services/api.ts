@@ -125,6 +125,7 @@ export type AppNotification = {
   readAt: string | null;
   createdAt: string;
 };
+export type SupportTicket = { id: string; requesterName: string; requesterEmail: string; subject: string; description: string; status: string; createdAt: string };
 
 export type NotificationList = { unreadCount: number; items: AppNotification[] };
 
@@ -334,9 +335,9 @@ export const api = {
     body: JSON.stringify({ currentPassword, newPassword }),
   }),
   ownerProperty: () => apiRequest<OwnerPropertyData>("/api/v1/owner/property"),
-  approveTenant: (tenantId: string, houseCode: string, securityDepositAmount: number) => apiRequest<OwnerPropertyData>(`/api/v1/owner/property/tenants/${encodeURIComponent(tenantId)}/approval`, {
+  approveTenant: (tenantId: string, houseCode: string, securityDepositAmount: number, monthlyRent: number) => apiRequest<OwnerPropertyData>(`/api/v1/owner/property/tenants/${encodeURIComponent(tenantId)}/approval`, {
     method: "POST",
-    body: JSON.stringify({ houseCode, securityDepositAmount }),
+    body: JSON.stringify({ houseCode, securityDepositAmount, monthlyRent }),
   }),
   createAccount: (account: { fullName: string; email: string; phone: string; role: ApiRole }) => apiRequest<AdminCreatedAccount>("/api/v1/admin/users", {
     method: "POST",
@@ -369,5 +370,8 @@ export const api = {
     `/api/v1/owner/payments/${encodeURIComponent(id)}/verification-history`,
   ),
   notifications: () => apiRequest<NotificationList>("/api/v1/notifications"),
+  createSupportTicket: (role: "OWNER" | "TENANT", subject: string, description: string) => apiRequest<SupportTicket>(`/api/v1/${role.toLowerCase()}/support-tickets`, { method: "POST", body: JSON.stringify({ subject, description }) }),
+  adminSupportTickets: () => apiRequest<SupportTicket[]>("/api/v1/admin/support-tickets"),
   markNotificationsRead: () => apiRequest<void>("/api/v1/notifications/read-all", { method: "PATCH" }),
+  markNotificationRead: (id: string) => apiRequest<void>(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH" }),
 };

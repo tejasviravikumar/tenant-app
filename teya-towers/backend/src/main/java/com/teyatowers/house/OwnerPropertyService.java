@@ -39,7 +39,7 @@ public class OwnerPropertyService {
     @Transactional
     public OwnerPropertyDtos.Property property() {
         List<OwnerPropertyDtos.HouseView> houseViews = houses.findAll().stream()
-                .sorted(Comparator.comparing(House::getHouseCode))
+                .sorted(Comparator.comparingInt(house -> houseOrder(house.getHouseCode())))
                 .map(this::houseView)
                 .toList();
         List<UserAccount> pendingUsers = users.findAllByRoleAndAccountStatus(UserRole.TENANT, AccountStatus.INVITED);
@@ -68,13 +68,15 @@ public class OwnerPropertyService {
         }
 
         long depositPaise;
+        long rentPaise;
         try {
             depositPaise = request.securityDepositAmount().movePointRight(2).longValueExact();
+            rentPaise = request.monthlyRent().movePointRight(2).longValueExact();
         } catch (ArithmeticException exception) {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_DEPOSIT_AMOUNT",
                     "Security deposit must be a valid INR amount with at most two decimal places.");
         }
-        assignments.save(new TenantAssignment(house.getHouseCode(), tenantId, LocalDate.now().toString(), depositPaise));
+        assignments.save(new TenantAssignment(house.getHouseCode(), tenantId, LocalDate.now().toString(), depositPaise, rentPaise));
         tenant.activate();
         tenantCredentials.issueAfterApproval(tenant, house.getHouseCode());
         return property();
@@ -90,7 +92,7 @@ public class OwnerPropertyService {
         }
         UserAccount tenant = users.findById(assignment.getTenantUserId()).orElse(null);
         RentRecord rent = rentRecords.findAllByAssignmentIdOrderByBillingPeriodDesc(assignment.getId()).stream().findFirst().orElse(null);
-        BigDecimal rentAmount = rent == null ? BigDecimal.ZERO : fromPaise(rent.getRentAmountPaise());
+        BigDecimal rentAmount = rent == null ? fromPaise(assignment.getMonthlyRentPaise()) : fromPaise(rent.getRentAmountPaise());
         BigDecimal maintenance = rent == null ? BigDecimal.ZERO : fromPaise(rent.getMaintenanceAmountPaise());
         BigDecimal due = rent == null ? BigDecimal.ZERO : fromPaise(rent.getAmountDuePaise());
         BigDecimal paid = rent == null ? BigDecimal.ZERO : fromPaise(rent.getAmountPaidPaise());
@@ -103,4 +105,5 @@ public class OwnerPropertyService {
     }
 
     private static BigDecimal fromPaise(long amount) { return BigDecimal.valueOf(amount, 2); }
+    private static int houseOrder(String code) { return switch (code) { case "GF1" -> 0; case "GF2" -> 1; case "FF1" -> 2; case "FF2" -> 3; case "SF2" -> 4; default -> 5; }; }
 }
