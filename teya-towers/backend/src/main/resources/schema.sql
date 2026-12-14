@@ -18,6 +18,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_normalized ON users (lower(emai
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_phone_normalized ON users (lower(phone)) WHERE phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, account_status);
 
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id TEXT PRIMARY KEY NOT NULL,
+  requester_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  subject TEXT NOT NULL CHECK (length(trim(subject)) > 0 AND length(subject) <= 180),
+  description TEXT NOT NULL CHECK (length(trim(description)) > 0 AND length(description) <= 4000),
+  status TEXT NOT NULL CHECK (status IN ('OPEN','IN_PROGRESS','RESOLVED')),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS password_reset_otps (
   id TEXT PRIMARY KEY NOT NULL,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
