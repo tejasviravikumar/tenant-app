@@ -59,6 +59,12 @@ public class TenantCredentialEmailService implements OtpDelivery {
             org.slf4j.LoggerFactory.getLogger(TenantCredentialEmailService.class).error(
                     "Resend rejected email delivery (HTTP {}). Provider response: {}",
                     exception.getStatusCode().value(), providerMessage.length() > 1000 ? providerMessage.substring(0, 1000) : providerMessage);
+            if (exception.getStatusCode().value() == 401) {
+                throw ApiException.unavailable("Resend rejected its API key (HTTP 401). Check RESEND_API_KEY in the backend environment, then redeploy.");
+            }
+            if (exception.getStatusCode().value() == 403) {
+                throw ApiException.unavailable("Resend forbade this email (HTTP 403). Check that EMAIL_FROM_ADDRESS uses a verified domain and that the recipient is allowed for this Resend account.");
+            }
             throw ApiException.unavailable("Email provider rejected delivery (HTTP " + exception.getStatusCode().value() + "). Check the sender domain and recipient in Resend.");
         } catch (ApiException exception) {
             throw exception;
