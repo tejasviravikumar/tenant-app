@@ -31,15 +31,20 @@ Add these variables to the Render service's Environment page. Do not copy `.env`
 | `SUPABASE_URL` | Yes | Supabase project URL for private file storage |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-side key for private Supabase Storage; never expose to the frontend |
 | `SUPABASE_STORAGE_BUCKET` | No | Private storage bucket; defaults to `teya-towers-private` |
-| `RESEND_API_KEY` | For email | Resend API key for tenant credentials and password-reset OTPs |
-| `EMAIL_FROM_ADDRESS` | For email | Verified Resend sender address |
+| `SMTP_HOST` | For email | SMTP server hostname |
+| `SMTP_PORT` | For email | SMTP server port; defaults to `587` |
+| `SMTP_USERNAME` | For email | SMTP login username |
+| `SMTP_PASSWORD` | For email | SMTP login password or app password |
+| `SMTP_AUTH` | No | SMTP authentication; defaults to `true` |
+| `SMTP_STARTTLS` | No | STARTTLS encryption; defaults to `true` |
+| `EMAIL_FROM_ADDRESS` | For email | Sender address accepted by the SMTP provider |
 | `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_PASSWORD` | For initial owner | Set all three together to bootstrap an owner; password must be at least 6 characters |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` | For initial admin | Set all three together to bootstrap an admin; password must be at least 6 characters |
 | `EXPO_PUSH_ENABLED` | No | Defaults to `true`; controls Expo push attempts when a device is registered |
 
 The app exposes `GET /actuator/health` for Render health checks. The current project does not use Flyway; it initializes the database with `schema.sql` on every startup (`spring.sql.init.mode: always`). Review that script's idempotent schema and house-code migration against the production database before the first deploy.
 
-Tenant credential and password-reset emails use Resend. Set `RESEND_API_KEY` and `EMAIL_FROM_ADDRESS` in `backend/.env` (the sender address must be verified with Resend). Never commit the API key. Tenant approval remains pending if the credential email cannot be sent.
+Tenant credential and password-reset emails use SMTP. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM_ADDRESS` in the backend environment (or `backend/.env` for local development). Use the SMTP credentials and sender address supplied by your email provider. Keep the SMTP password private and never commit it. Tenant approval remains pending if the credential email cannot be sent.
 
 Tenants submit move-out requests with `POST /api/v1/tenant/move-out-requests` using `{ "requestedDate": "YYYY-MM-DD", "reason": "..." }`. An active house assignment is required and the requested date must be at least 30 days away. The request is saved and each active Owner receives an in-app notification and a push attempt when a device is registered.
 
@@ -59,7 +64,7 @@ Create the Supabase bucket as **private** before enabling uploads. Keep the serv
 
 Admin-only account creation is `POST /api/v1/admin/users` with full name, email, phone, and role. New tenant accounts remain pending until the Owner approves them. The Owner approves a pending profile with `POST /api/v1/owner/property/tenants/{id}/approval`, supplying the house code and security deposit amount in INR. The amount is stored on the house assignment and shown to the tenant in Payment details. After approval, the API assigns the house, activates the tenant, creates an eight-character temporary password, and emails the sign-in email, password, and assigned house to the tenant. The tenant must choose a new password at first sign-in. Existing admin-only tenant maintenance routes remain available under `/api/v1/admin/tenants`.
 
-Tenant OTP reset endpoints are `POST /api/v1/auth/password-reset-requests` with `{ "email": "..." }` and `POST /api/v1/auth/password-reset` with `{ "email": "...", "otp": "......", "newPassword": "..." }`. OTPs are hashed, expire after ten minutes, allow at most five verification attempts, and only one request per minute; requesting a new code invalidates older codes. Passwords must be at least 6 characters. OTP and tenant credential emails use the configured Resend provider and are never logged by the API.
+Tenant OTP reset endpoints are `POST /api/v1/auth/password-reset-requests` with `{ "email": "..." }` and `POST /api/v1/auth/password-reset` with `{ "email": "...", "otp": "......", "newPassword": "..." }`. OTPs are hashed, expire after ten minutes, allow at most five verification attempts, and only one request per minute; requesting a new code invalidates older codes. Passwords must be at least 6 characters. OTP and tenant credential emails use the configured SMTP server and are never logged by the API.
 
 ## Payment API
 
