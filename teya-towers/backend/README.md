@@ -31,20 +31,20 @@ Add these variables to the Render service's Environment page. Do not copy `.env`
 | `SUPABASE_URL` | Yes | Supabase project URL for private file storage |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-side key for private Supabase Storage; never expose to the frontend |
 | `SUPABASE_STORAGE_BUCKET` | No | Private storage bucket; defaults to `teya-towers-private` |
-| `SMTP_HOST` | For email | SMTP server hostname |
-| `SMTP_PORT` | For email | SMTP server port; defaults to `587` |
-| `SMTP_USERNAME` | For email | SMTP login username |
-| `SMTP_PASSWORD` | For email | SMTP login password or app password |
-| `SMTP_AUTH` | No | SMTP authentication; defaults to `true` |
-| `SMTP_STARTTLS` | No | STARTTLS encryption; defaults to `true` |
-| `EMAIL_FROM_ADDRESS` | For email | Sender address accepted by the SMTP provider |
+| `SMTP_HOST` | Yes for Render | Gmail SMTP host: `smtp.gmail.com` |
+| `SMTP_PORT` | Yes for Render | Gmail STARTTLS port: `587` |
+| `SMTP_USERNAME` | Yes for Render | Gmail account address |
+| `SMTP_PASSWORD` | Yes for Render | Gmail App Password, not the normal account password |
+| `SMTP_AUTH` | Yes for Render | Set to `true` |
+| `SMTP_STARTTLS` | Yes for Render | Set to `true` |
+| `EMAIL_FROM_ADDRESS` | Yes for Render | Must match `SMTP_USERNAME` |
 | `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_PASSWORD` | For initial owner | Set all three together to bootstrap an owner; password must be at least 6 characters |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` | For initial admin | Set all three together to bootstrap an admin; password must be at least 6 characters |
 | `EXPO_PUSH_ENABLED` | No | Defaults to `true`; controls Expo push attempts when a device is registered |
 
 The app exposes `GET /actuator/health` for Render health checks. The current project does not use Flyway; it initializes the database with `schema.sql` on every startup (`spring.sql.init.mode: always`). Review that script's idempotent schema and house-code migration against the production database before the first deploy.
 
-Tenant credential and password-reset emails use SMTP. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `EMAIL_FROM_ADDRESS` in the backend environment (or `backend/.env` for local development). Use the SMTP credentials and sender address supplied by your email provider. Keep the SMTP password private and never commit it. Tenant approval remains pending if the credential email cannot be sent.
+Tenant credential and password-reset emails use SMTP synchronously. On Render, configure all SMTP variables in the table above; startup validates Gmail host, port, authentication, STARTTLS, sender, and non-empty credentials. For local development, put the same variables in `backend/.env`. Use a Gmail App Password and keep it private; never commit it. Failed delivery returns an error and rolls back the tenant approval or OTP request rather than reporting success. Delivery logs mask recipients and never log passwords or OTP values.
 
 Tenants submit move-out requests with `POST /api/v1/tenant/move-out-requests` using `{ "requestedDate": "YYYY-MM-DD", "reason": "..." }`. An active house assignment is required and the requested date must be at least 30 days away. The request is saved and each active Owner receives an in-app notification and a push attempt when a device is registered.
 
