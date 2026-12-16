@@ -53,7 +53,10 @@ public class AuthService {
 
     @Transactional
     public TokenResponse login(AuthDtos.LoginRequest request) {
-        UserAccount user = users.findByUsernameIgnoreCase(request.username().trim()).orElse(null);
+        String identifier = request.username().trim();
+        UserAccount user = users.findByUsernameIgnoreCase(identifier)
+                .or(() -> users.findByEmailIgnoreCase(identifier))
+                .orElse(null);
         String hash = user == null || user.getPasswordHash() == null ? dummyPasswordHash : user.getPasswordHash();
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
         if (user == null || !passwordMatches || user.getAccountStatus() != AccountStatus.ACTIVE) {
