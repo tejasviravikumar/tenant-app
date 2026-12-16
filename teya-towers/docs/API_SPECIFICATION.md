@@ -12,13 +12,10 @@ Unless noted, responses are `200` for reads/updates, `201` for creation, and sta
 
 | Method and URL | Purpose / role | Request → response | Validation and possible codes |
 |---|---|---|---|
-| POST `/auth/login` | Sign in; Public | `{email,password}` → `{accessToken,refreshToken,expiresIn,user:{id,role,fullName}}` | Required credentials, active account, rate limit; `200,400,401,423,429` |
+| POST `/auth/login` | Sign in; Public | `{username,password}` → `{accessToken,refreshToken,expiresIn,user:{id,role,fullName,username}}` | Required credentials, active account, rate limit; `200,400,401,423,429` |
 | POST `/auth/refresh` | Renew session; Public with refresh token | `{refreshToken}` → same token shape | Valid, unexpired, unrevoked token; rotation/reuse rules; `200,400,401` |
 | POST `/auth/logout` | Revoke session; Any authenticated | `{refreshToken}` → `204` | Token belongs to caller; idempotent revoke; `204,400,401` |
-| POST `/auth/activate` | Set credentials for Admin-created Tenant; Public with invitation token | `{token,newPassword}` → `{user:{id,role,accountStatus}}` | Single-use valid token, tenant invitation, password policy; `200,400,401,409,410` |
-| POST `/auth/password-reset-requests` | Request reset; Public | `{email}` → `{message}` generic response | Always avoid account enumeration; throttled; `202,400,429` |
-| POST `/auth/password-reset` | Complete reset; Public with reset token | `{token,newPassword}` → `204` | Valid unexpired single-use token, password policy; `204,400,401,410` |
-| POST `/auth/change-password` | Change own password; Any authenticated | `{currentPassword,newPassword}` → `204` | Verify current password/policy; invalidate/revoke sessions per policy; `204,400,401,422` |
+| POST `/auth/change-password` | Change own password or satisfy first-login requirement; Authenticated | `{currentPassword,newPassword}` → `204` | Verify current password and policy; invalidate/revoke sessions; `204,400,401,422` |
 | GET `/users/me` | Current profile; Any authenticated | — → `{id,role,fullName,email,phone,accountStatus}` | Caller only; `200,401` |
 | PATCH `/users/me` | Edit permitted own profile; Any authenticated | `{fullName?,email?,phone?}` → profile | Allowlist editable fields, format and uniqueness; reject role/status; `200,400,401,409,422` |
 
@@ -27,12 +24,11 @@ Unless noted, responses are `200` for reads/updates, `201` for creation, and sta
 | Method and URL | Purpose / role | Request → response | Validation and possible codes |
 |---|---|---|---|
 | GET `/admin/users` | Search/list accounts; Admin | Filters `role,status,q` → paginated user summaries | Valid filters; redact auth data; `200,400,401,403` |
-| POST `/admin/users` | Create Tenant, Owner, or Admin account; Admin | `{fullName,email,phone,role}` → one-time temporary credential and account profile | Unique email/phone; authenticated Admin only; force password update; `201,400,401,403,409,422` |
+| POST `/admin/users` | Create Tenant, Owner, or Admin account; Admin | `{username,fullName,email,phone,role}` → account profile and temporary password | Unique username/email/phone; authenticated Admin only; force password update; `201,400,401,403,409,422` |
 | GET `/owner/property` | View houses, active assignments, rent breakdowns, and tenant profiles awaiting approval; Owner | — → property snapshot | Owner only; `200,401,403` |
 | POST `/owner/property/tenants/{tenantId}/approval` | Approve tenant and create house assignment; Owner | `{houseCode,securityDepositAmount}` → updated property snapshot | Pending tenant and vacant house required; deposit is non-negative INR with at most two decimal places; `200,400,401,403,404,409` |
 | GET `/admin/users/{userId}` | Account detail; Admin | — → account profile/status/timestamps | Existing user; no password/session secrets; `200,401,403,404` |
-| POST `/admin/tenants` | Create/invite Tenant; Admin | `{fullName,email,phone?}` → `{id,role,accountStatus:"INVITED",invitationStatus}` | Unique normalized contact, valid data; creates invitation, not house assignment; `201,400,401,403,409,422` |
-| POST `/admin/users/{userId}/password-reset-requests` | Send secure reset; Admin | `{}` → `{status:"REQUESTED"}` | Existing manageable account; Admin never supplies/views password; `202,401,403,404,409` |
+| POST `/admin/tenants/{tenantId}/temporary-password` | Reset tenant password; Admin | `{}` → tenant profile and temporary password | Existing enabled tenant; force password change next login; `200,401,403,404,409` |
 | PATCH `/admin/users/{userId}/status` | Disable/reactivate access; Admin | `{accountStatus:"ACTIVE"|"DISABLED"}` → updated account summary | Allowed state transition; no deleting financial history; `200,400,401,403,404,409` |
 
 ## 3. Admin – Technical Support

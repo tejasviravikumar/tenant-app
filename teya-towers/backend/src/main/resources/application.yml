@@ -48,9 +48,6 @@ management:
       show-details: never
 
 app:
-  email:
-    resend-api-key: ${RESEND_API_KEY:}
-    from-address: ${EMAIL_FROM_ADDRESS:}
   jwt:
     issuer: teya-towers-api
     secret: ${JWT_SECRET:}
@@ -60,9 +57,11 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8443,https://teya-towers.local}
   bootstrap:
     owner-email: ${BOOTSTRAP_OWNER_EMAIL:}
+    owner-username: ${BOOTSTRAP_OWNER_USERNAME:}
     owner-name: ${BOOTSTRAP_OWNER_NAME:}
     owner-password: ${BOOTSTRAP_OWNER_PASSWORD:}
     admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
     admin-name: ${BOOTSTRAP_ADMIN_NAME:}
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   storage:

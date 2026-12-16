@@ -1423,6 +1423,7 @@
   display: block;
 }
 .soft-delete-button,
+.reset-password-button,
 .soft-delete-confirm button {
   padding: 7px 9px;
   border: 1px solid #f0d8d4;
@@ -1431,6 +1432,8 @@
   color: #a84637;
   font: 700 8px "Manrope";
 }
+.reset-password-button { color: var(--primary); border-color: #dfe3f1; background: #f8f9ff; }
+.reset-password-button:disabled { opacity: .6; }
 .soft-delete-button:disabled,
 .soft-delete-confirm button:disabled { opacity: .55; }
 .soft-delete-confirm {

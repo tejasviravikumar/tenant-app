@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, backendUrlIsConfigured, login, logout, restoreLogin, type AdminCreatedAccount, type AdminTenant, type ApiRole, type ApiUser, type OwnerPropertyData, type PaymentSubmission, type QrCode, type RentRecord, type SupportTicket, type TenantPaymentsData } from "./services/api";
+import { api, backendUrlIsConfigured, login, logout, restoreLogin, type AdminCreatedAccount, type AdminTenant, type AdminTenantCredentials, type ApiRole, type ApiUser, type OwnerPropertyData, type PaymentSubmission, type QrCode, type RentRecord, type SupportTicket, type TenantPaymentsData } from "./services/api";
 
 type Role = "Tenant" | "Owner" | "Admin";
 type Panel = {
@@ -729,7 +729,7 @@ function Maintenance({
             fields: [
               {
                 label: "Issue type",
-                options: ["App issue", "Login or OTP", "Payment verification"],
+                options: ["App issue", "Login issue", "Payment verification"],
               },
               { label: "What happened?", placeholder: "Describe the technical issue" },
             ],
@@ -920,7 +920,7 @@ function Houses() {
         <article className="owner-submission-card" key={tenant.id}>
           <div className="pending-tenant-person">
             <span className="pending-tenant-avatar">{tenant.fullName.trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
-            <span className="pending-tenant-identity"><b>{tenant.fullName}</b><small>{tenant.email}</small></span>
+            <span className="pending-tenant-identity"><b>{tenant.fullName}</b><small>Username: {tenant.username}</small><small>{tenant.email}</small></span>
             <Status tone="amber">Pending</Status>
           </div>
           <div className="pending-tenant-phone"><Icon name="user" size={14} /><span>{tenant.phone ?? "Phone number not provided"}</span></div>
@@ -932,7 +932,7 @@ function Houses() {
           <button className="approval-popup-close" type="button" aria-label="Close" onClick={() => setSelectedTenantId("")}><Icon name="close" size={16} /></button>
           <span className="approval-popup-kicker">TENANT APPROVAL</span>
           <h2 id="approval-dialog-title">Approve</h2>
-          <div className="approval-tenant-summary"><span className="pending-tenant-avatar">{selectedTenant.fullName.trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><span><b>{selectedTenant.fullName}</b><small>{selectedTenant.email}</small><small>{selectedTenant.phone ?? "Phone number not provided"}</small></span></div>
+          <div className="approval-tenant-summary"><span className="pending-tenant-avatar">{selectedTenant.fullName.trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span><span><b>{selectedTenant.fullName}</b><small>Username: {selectedTenant.username}</small><small>{selectedTenant.email}</small><small>{selectedTenant.phone ?? "Phone number not provided"}</small></span></div>
           <label className="panel-field approval-house-field"><span>Choose house</span><select required value={houseCode} onChange={(event) => setHouseCode(event.target.value)}>{available.map((house) => <option key={house.houseCode} value={house.houseCode}>{house.houseCode}</option>)}</select></label>
           <label className="panel-field approval-house-field"><span>Advance / security deposit (₹)</span><input required type="number" min="0" step="0.01" inputMode="decimal" value={securityDepositAmount} onChange={(event) => setSecurityDepositAmount(event.target.value)} placeholder="Enter deposit amount" /></label>
           <label className="panel-field approval-house-field"><span>Monthly rent (₹)</span><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={monthlyRent} onChange={(event) => setMonthlyRent(event.target.value)} placeholder="Enter monthly rent" /></label>
@@ -1044,8 +1044,11 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createdAccount, setCreatedAccount] = useState<AdminCreatedAccount | null>(null);
+  const [resetCredentials, setResetCredentials] = useState<AdminTenantCredentials | null>(null);
+  const [resetBusyId, setResetBusyId] = useState<string | null>(null);
   const [newRole, setNewRole] = useState<ApiRole>("TENANT");
   const [newFullName, setNewFullName] = useState("");
+  const [newUsername, setNewUsername] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const loadTenants = async () => {
@@ -1087,6 +1090,7 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
     setCreateError("");
     try {
       const created = await api.createAccount({
+        username: newUsername.trim(),
         fullName: newFullName.trim(),
         email: newEmail.trim(),
         phone: newPhone.trim(),
@@ -1101,6 +1105,18 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
       setCreateError(reason instanceof Error ? reason.message : "Profile could not be created.");
     } finally {
       setCreateBusy(false);
+    }
+  };
+  const resetTenantPassword = async (tenant: AdminTenant) => {
+    setResetBusyId(tenant.id);
+    setError("");
+    setResetCredentials(null);
+    try {
+      setResetCredentials(await api.resetTenantPassword(tenant.id));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The temporary password could not be reset.");
+    } finally {
+      setResetBusyId(null);
     }
   };
 
@@ -1119,13 +1135,14 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
       {addOpen && <form className="profile-edit-form account-create-form" onSubmit={(event) => void createAccount(event)}>
         {createdAccount ? <>
           <h2>Profile created</h2>
-          <p>{createdAccount.user.fullName} · {createdAccount.user.email} · {createdAccount.user.role}</p>
-          <div className="created-credentials">{createdAccount.user.role === "TENANT" ? <><span>Credentials will be emailed after owner approval</span><small>The tenant receives their sign-in email and temporary password once the owner approves their house assignment.</small></> : <><span>Temporary password</span><code>{createdAccount.temporaryPassword}</code><small>Share it securely. The user will be asked to change it after signing in.</small></>}</div>
-          <div className="profile-edit-actions"><button className="primary compact" type="button" onClick={() => { setAddOpen(false); setCreatedAccount(null); setNewFullName(""); setNewEmail(""); setNewPhone(""); setNewRole("TENANT"); }}>Done</button></div>
+          <p>{createdAccount.user.fullName} · {createdAccount.user.role}</p>
+          <div className="created-credentials"><span>Initial sign-in credentials</span><small>Username</small><code>{createdAccount.user.username}</code><small>Temporary password</small><code>{createdAccount.temporaryPassword}</code><small>Share these securely. The user must change the password after their first successful sign-in{createdAccount.user.role === "TENANT" ? " after owner approval" : ""}.</small></div>
+          <div className="profile-edit-actions"><button className="primary compact" type="button" onClick={() => { setAddOpen(false); setCreatedAccount(null); setNewFullName(""); setNewUsername(""); setNewEmail(""); setNewPhone(""); setNewRole("TENANT"); }}>Done</button></div>
         </> : <>
           <h2>Create a profile</h2>
           <label className="panel-field"><span>Profile type</span><select value={newRole} onChange={(event) => setNewRole(event.target.value as ApiRole)}><option value="TENANT">Tenant</option><option value="OWNER">Owner</option><option value="ADMIN">Admin</option></select></label>
           <label className="panel-field"><span>Full name</span><input required maxLength={200} value={newFullName} onChange={(event) => setNewFullName(event.target.value)} placeholder="Enter full name" /></label>
+          <label className="panel-field"><span>Username</span><input required maxLength={80} autoCapitalize="none" autoCorrect="off" value={newUsername} onChange={(event) => setNewUsername(event.target.value)} placeholder="Choose a sign-in username" /></label>
           <label className="panel-field"><span>Email address</span><input required type="email" maxLength={320} value={newEmail} onChange={(event) => setNewEmail(event.target.value)} placeholder="name@gmail.com" /></label>
           <label className="panel-field"><span>Phone number</span><input required type="tel" maxLength={32} value={newPhone} onChange={(event) => setNewPhone(event.target.value)} placeholder="Enter phone number" /></label>
           {createError && <div className="api-error" role="alert">{createError}</div>}
@@ -1152,6 +1169,7 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
         </select>
       </label>
       {error && <div className="api-error"><span>{error}</span><button onClick={() => void loadTenants()}>Retry</button></div>}
+      {resetCredentials && <div className="created-credentials credential-reset-notice" role="status"><span>Temporary password reset for {resetCredentials.tenant.username}</span><code>{resetCredentials.temporaryPassword}</code><small>Share it securely. They must change it the next time they sign in.</small><button className="secondary compact" type="button" onClick={() => setResetCredentials(null)}>Dismiss</button></div>}
       <div className="list-card user-list">
         {loading && <p className="empty-state">Loading tenant accounts…</p>}
         {!loading && visibleUsers.map((tenant, i) => {
@@ -1161,12 +1179,14 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
           return (
             <div className="user-row" key={tenant.id}>
               <span className={`avatar small a${i % 5}`}>{tenant.fullName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
-              <button className="user-row-info" onClick={() => openPanel({ title: tenant.fullName, description: "Tenant account details", icon: "user", rows: [["Email", tenant.email], ["Mobile", tenant.phone || "Not provided"], ["House", tenant.houseCode || (isVacated ? "Moved out" : "Not assigned")], ["Account status", status]] })}>
+              <button className="user-row-info" onClick={() => openPanel({ title: tenant.fullName, description: "Tenant account details", icon: "user", rows: [["Username", tenant.username], ["Email", tenant.email], ["Mobile", tenant.phone || "Not provided"], ["House", tenant.houseCode || (isVacated ? "Moved out" : "Not assigned")], ["Account status", status]] })}>
                 <b>{tenant.fullName}</b>
+                <small>Username: {tenant.username}</small>
                 <small>{tenant.email}</small>
                 <small>{status}</small>
               </button>
               {isVacated && <button className="soft-delete-button" disabled={deleting} onClick={() => setPendingDelete(tenant.id)}>Mark moved out</button>}
+              {!isRemoved && tenant.status !== "DISABLED" && <button className="reset-password-button" disabled={resetBusyId === tenant.id} onClick={() => void resetTenantPassword(tenant)}>{resetBusyId === tenant.id ? "Resetting…" : "Reset password"}</button>}
               {pendingDelete === tenant.id && <div className="soft-delete-confirm"><small>This disables login and preserves the tenant’s history.</small><button disabled={deleting} onClick={() => void markMovedOut(tenant)}>{deleting ? "Saving…" : "Confirm"}</button><button disabled={deleting} onClick={() => setPendingDelete(null)}>Cancel</button></div>}
               <Status tone={isRemoved ? "red" : isVacated ? "amber" : tenant.status === "ACTIVE" ? "green" : "blue"}>{tenant.status === "INVITED" ? "Awaiting approval" : isRemoved ? "Moved out" : tenant.status === "DISABLED" ? "Disabled" : "Active"}</Status>
             </div>
@@ -1679,16 +1699,16 @@ function LoginScreen({
 }: {
   busy: boolean;
   error: string;
-  onLogin: (email: string, password: string) => Promise<void>;
+  onLogin: (username: string, password: string) => Promise<void>;
 }) {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState("");
   const submit = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
     setLocalError("");
-    try { await onLogin(email.trim(), password); }
+    try { await onLogin(username.trim(), password); }
     catch (reason) { setLocalError(reason instanceof Error ? reason.message : "Sign in failed."); }
   };
   return (
@@ -1700,8 +1720,8 @@ function LoginScreen({
           <h1>Sign in to Teya Towers</h1>
           <p>Use the account provided by your property owner.</p>
           <form onSubmit={submit}>
-            <label className="field-label" htmlFor="login-email">Email address</label>
-            <input id="login-email" className="text-field" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+            <label className="field-label" htmlFor="login-username">Username</label>
+            <input id="login-username" className="text-field" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Your username" />
             <label className="field-label" htmlFor="login-password">Password</label>
             <div className="password-field">
               <input id="login-password" className="text-field" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
@@ -1860,11 +1880,11 @@ export default function App() {
     if (next === active) return;
     setActive(next);
   };
-  const handleLogin = async (email: string, password: string) => {
+  const handleLogin = async (username: string, password: string) => {
     setAuthBusy(true);
     setAuthError("");
     try {
-      const signedIn = await login(email, password);
+      const signedIn = await login(username, password);
       setUser(signedIn);
       setActive(roleTabs[appRole(signedIn)][0].label);
       setTour(shouldShowOnboarding(signedIn.id));

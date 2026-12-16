@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('TENANT','OWNER','ADMIN')),
+  username TEXT,
   email TEXT NOT NULL,
   phone TEXT,
   password_hash TEXT,
@@ -14,6 +15,15 @@ CREATE TABLE IF NOT EXISTS users (
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_change_required BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
+UPDATE users
+SET username = CASE
+  WHEN phone IS NOT NULL AND length(trim(phone)) > 0 THEN trim(phone)
+  ELSE 'user-' || lower(substr(id, 1, 8))
+END
+WHERE username IS NULL OR length(trim(username)) = 0;
+ALTER TABLE users ALTER COLUMN username SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_username_normalized ON users (lower(username));
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_normalized ON users (lower(email));
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_phone_normalized ON users (lower(phone)) WHERE phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_role_status ON users(role, account_status);
@@ -28,16 +38,7 @@ CREATE TABLE IF NOT EXISTS support_tickets (
 );
 CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
 
-CREATE TABLE IF NOT EXISTS password_reset_otps (
-  id TEXT PRIMARY KEY NOT NULL,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  otp_hash TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  attempts INTEGER NOT NULL DEFAULT 0,
-  consumed_at TEXT,
-  created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_password_reset_otps_user ON password_reset_otps(user_id, created_at DESC);
+DROP TABLE IF EXISTS password_reset_otps;
 DROP INDEX IF EXISTS uq_single_owner;
 
 CREATE TABLE IF NOT EXISTS auth_sessions (

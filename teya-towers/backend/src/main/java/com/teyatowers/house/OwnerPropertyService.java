@@ -7,7 +7,6 @@ import com.teyatowers.rent.RentRecordRepository;
 import com.teyatowers.user.AccountStatus;
 import com.teyatowers.user.UserAccount;
 import com.teyatowers.user.UserAccountRepository;
-import com.teyatowers.user.TenantCredentialService;
 import com.teyatowers.user.UserRole;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,17 +22,15 @@ public class OwnerPropertyService {
     private final RentRecordRepository rentRecords;
     private final UserAccountRepository users;
     private final NotificationService notifications;
-    private final TenantCredentialService tenantCredentials;
 
     public OwnerPropertyService(HouseRepository houses, TenantAssignmentRepository assignments,
                                 RentRecordRepository rentRecords, UserAccountRepository users,
-                                NotificationService notifications, TenantCredentialService tenantCredentials) {
+                                NotificationService notifications) {
         this.houses = houses;
         this.assignments = assignments;
         this.rentRecords = rentRecords;
         this.users = users;
         this.notifications = notifications;
-        this.tenantCredentials = tenantCredentials;
     }
 
     @Transactional
@@ -47,7 +44,7 @@ public class OwnerPropertyService {
         pendingUsers.forEach(tenant -> owners.forEach(owner ->
                 notifications.notifyTenantApproval(owner.getId(), tenant.getId(), tenant.getFullName())));
         List<OwnerPropertyDtos.PendingTenant> pending = pendingUsers.stream()
-                .map(user -> new OwnerPropertyDtos.PendingTenant(user.getId(), user.getFullName(), user.getEmail(), user.getPhone()))
+                .map(user -> new OwnerPropertyDtos.PendingTenant(user.getId(), user.getUsername(), user.getFullName(), user.getEmail(), user.getPhone()))
                 .toList();
         return new OwnerPropertyDtos.Property(houseViews, pending);
     }
@@ -78,7 +75,6 @@ public class OwnerPropertyService {
         }
         assignments.save(new TenantAssignment(house.getHouseCode(), tenantId, LocalDate.now().toString(), depositPaise, rentPaise));
         tenant.activate();
-        tenantCredentials.issueAfterApproval(tenant, house.getHouseCode());
         return property();
     }
 

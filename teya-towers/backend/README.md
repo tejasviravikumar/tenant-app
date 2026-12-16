@@ -31,15 +31,13 @@ Add these variables to the Render service's Environment page. Do not copy `.env`
 | `SUPABASE_URL` | Yes | Supabase project URL for private file storage |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-side key for private Supabase Storage; never expose to the frontend |
 | `SUPABASE_STORAGE_BUCKET` | No | Private storage bucket; defaults to `teya-towers-private` |
-| `RESEND_API_KEY` | Yes | Server-side Resend API key; never expose to the frontend |
-| `EMAIL_FROM_ADDRESS` | Yes | Sender address verified in Resend |
-| `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_PASSWORD` | For initial owner | Set all three together to bootstrap an owner; password must be at least 6 characters |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` | For initial admin | Set all three together to bootstrap an admin; password must be at least 6 characters |
+| `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_USERNAME`, `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_PASSWORD` | For initial owner | Set all four together to bootstrap an owner; password must be at least 6 characters |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_PASSWORD` | For initial admin | Set all four together to bootstrap an admin; password must be at least 6 characters |
 | `EXPO_PUSH_ENABLED` | No | Defaults to `true`; controls Expo push attempts when a device is registered |
 
 The app exposes `GET /actuator/health` for Render health checks. The current project does not use Flyway; it initializes the database with `schema.sql` on every startup (`spring.sql.init.mode: always`). Review that script's idempotent schema and house-code migration against the production database before the first deploy.
 
-Tenant credential and password-reset emails use the Resend HTTPS API synchronously, so delivery uses HTTPS instead of SMTP ports. Configure `RESEND_API_KEY` and `EMAIL_FROM_ADDRESS` in the backend environment; the sender must be verified in Resend. Render startup validates both values. For local development, put them in `backend/.env`. Keep the API key private and never commit it. Failed delivery returns an error and rolls back the tenant approval or OTP request rather than reporting success. Delivery logs mask recipients and never log API keys, passwords, or OTP values.
+Authentication does not use an email, SMTP server, OTP, or external messaging provider. Email addresses remain contact/profile data only. Bootstrap users sign in with their configured username; if omitted, the email's local part is used. Admin-created accounts receive a generated temporary password in the account-creation response, and an Admin can reset a tenant password to a new temporary password. Share temporary credentials securely; the user must change the password at next sign-in.
 
 Tenants submit move-out requests with `POST /api/v1/tenant/move-out-requests` using `{ "requestedDate": "YYYY-MM-DD", "reason": "..." }`. An active house assignment is required and the requested date must be at least 30 days away. The request is saved and each active Owner receives an in-app notification and a push attempt when a device is registered.
 
@@ -53,13 +51,11 @@ Create the Supabase bucket as **private** before enabling uploads. Keep the serv
 
 ## Authentication
 
-`POST /api/v1/auth/login` returns a short-lived bearer access token and a rotating refresh token. Send `Authorization: Bearer <accessToken>` on protected calls. Refresh at `POST /api/v1/auth/refresh`; logout at `POST /api/v1/auth/logout` revokes the current session. Initial owner/admin accounts are bootstrapped from environment settings. After bootstrap, only an authenticated Admin can create Tenant, Owner, or Admin accounts through `POST /api/v1/admin/users`; no public endpoint can grant a privileged role. New accounts must change their temporary password at first sign-in.
+`POST /api/v1/auth/login` accepts `{ "username": "...", "password": "..." }` and returns a short-lived bearer access token and a rotating refresh token. Send `Authorization: Bearer <accessToken>` on protected calls. Refresh at `POST /api/v1/auth/refresh`; logout at `POST /api/v1/auth/logout` revokes the current session. Initial owner/admin accounts are bootstrapped from environment settings. After bootstrap, only an authenticated Admin can create Tenant, Owner, or Admin accounts through `POST /api/v1/admin/users`; no public endpoint can grant a privileged role. New accounts must change their temporary password at first sign-in. Passwords are stored as BCrypt hashes.
 
 ### Tenant account lifecycle
 
-Admin-only account creation is `POST /api/v1/admin/users` with full name, email, phone, and role. New tenant accounts remain pending until the Owner approves them. The Owner approves a pending profile with `POST /api/v1/owner/property/tenants/{id}/approval`, supplying the house code and security deposit amount in INR. The amount is stored on the house assignment and shown to the tenant in Payment details. After approval, the API assigns the house, activates the tenant, creates an eight-character temporary password, and emails the sign-in email, password, and assigned house to the tenant. The tenant must choose a new password at first sign-in. Existing admin-only tenant maintenance routes remain available under `/api/v1/admin/tenants`.
-
-Tenant OTP reset endpoints are `POST /api/v1/auth/password-reset-requests` with `{ "email": "..." }` and `POST /api/v1/auth/password-reset` with `{ "email": "...", "otp": "......", "newPassword": "..." }`. OTPs are hashed, expire after ten minutes, allow at most five verification attempts, and only one request per minute; requesting a new code invalidates older codes. Passwords must be at least 6 characters. OTP and tenant credential emails use the configured SMTP server and are never logged by the API.
+Admin-only account creation is `POST /api/v1/admin/users` with username, full name, contact email, phone, and role. It returns a generated temporary password for the Admin to share securely. New tenant accounts remain pending until the Owner approves them. The Owner approves a pending profile with `POST /api/v1/owner/property/tenants/{id}/approval`, supplying the house code and security deposit amount in INR. Approval assigns the house and activates the tenant independently of sign-in credentials or messaging. The tenant must choose a new password at first sign-in. Admins can reset a tenant password through `POST /api/v1/admin/tenants/{id}/temporary-password`; the response contains a new temporary password and the tenant must change it at next sign-in. Passwords must be at least 6 characters.
 
 ## Payment API
 

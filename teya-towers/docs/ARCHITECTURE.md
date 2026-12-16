@@ -57,11 +57,11 @@ Modules own their business rules and repositories. Controllers validate transpor
 
 ## Authentication and authorization
 
-1. Login verifies credentials and account state; return access token and refresh/session mechanism without exposing password hashes.
+1. Login verifies a username, BCrypt password hash, and account state; return access token and refresh/session mechanism without exposing password hashes.
 2. Spring Security validates JWT signature, issuer/audience/expiry and account status for every protected request.
 3. Role checks guard endpoint actions (`ADMIN`, `OWNER`, `TENANT`). Data-level checks additionally scope tenant queries to the authenticated tenant and owner queries to this property.
 4. Admin has technical/account authority only; Owner has property authority; Tenant has only own profile, assignment, billing, requests and tickets. UI hiding is convenience only.
-5. Invitation/reset tokens are single-use, hashed at rest, short-lived per policy, and excluded from logs. Passwords use a modern adaptive one-way hash.
+5. Admin-created accounts receive a temporary password; tenants must change it after first sign-in. Admin password resets set a temporary password and require a change at next sign-in. Passwords use BCrypt and are never stored in plaintext.
 6. Logout revokes refresh/session state; access-token revocation strategy and expiry remain implementation choices.
 
 ## Payment verification architecture
@@ -82,7 +82,7 @@ Spring scheduling (or a dedicated scheduler) runs in the property's configured t
 
 ## Error handling and logging
 
-Return a consistent JSON error envelope with stable code, safe message, field errors and request/correlation ID. Use appropriate HTTP codes; avoid leaking SQL, stack traces, secrets or whether unrelated accounts exist. Log structured events with actor ID (where appropriate), request ID, operation and result; redact credentials, JWTs, OTPs, full payment payloads and unnecessary PII. Audit important owner actions separately from diagnostic logs. Monitor payment webhook failures, rent job failures, API errors and storage delivery failures.
+Return a consistent JSON error envelope with stable code, safe message, field errors and request/correlation ID. Use appropriate HTTP codes; avoid leaking SQL, stack traces, secrets or whether unrelated accounts exist. Log structured events with actor ID (where appropriate), request ID, operation and result; redact credentials, JWTs, full payment payloads and unnecessary PII. Audit important owner actions separately from diagnostic logs. Monitor payment webhook failures, rent job failures, API errors and storage delivery failures.
 
 ## Security considerations
 

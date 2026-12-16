@@ -4,6 +4,7 @@ export type ApiUser = {
   id: string;
   role: ApiRole;
   fullName: string;
+  username: string;
   email: string;
   phone: string | null;
   accountStatus: string;
@@ -12,6 +13,7 @@ export type ApiUser = {
 
 export type AdminTenant = {
   id: string;
+  username: string;
   fullName: string;
   email: string;
   phone: string | null;
@@ -26,6 +28,7 @@ export type AdminCreatedAccount = {
   user: {
     id: string;
     role: ApiRole;
+    username: string;
     fullName: string;
     email: string;
     phone: string;
@@ -53,8 +56,10 @@ export type OwnerPropertyData = {
     dueDate: string | null;
     securityDepositAmount: number | null;
   }[];
-  pendingTenants: { id: string; fullName: string; email: string; phone: string | null }[];
+  pendingTenants: { id: string; username: string; fullName: string; email: string; phone: string | null }[];
 };
+
+export type AdminTenantCredentials = { tenant: AdminTenant; temporaryPassword: string };
 
 type AuthSession = {
   accessToken: string;
@@ -305,10 +310,10 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 }
 
-export async function login(email: string, password: string): Promise<ApiUser> {
+export async function login(username: string, password: string): Promise<ApiUser> {
   const session = await rawRequest<AuthSession>("/api/v1/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ username, password }),
   });
   await persistSession(session);
   return session.user;
@@ -339,10 +344,11 @@ export const api = {
     method: "POST",
     body: JSON.stringify({ houseCode, securityDepositAmount, monthlyRent }),
   }),
-  createAccount: (account: { fullName: string; email: string; phone: string; role: ApiRole }) => apiRequest<AdminCreatedAccount>("/api/v1/admin/users", {
+  createAccount: (account: { username: string; fullName: string; email: string; phone: string; role: ApiRole }) => apiRequest<AdminCreatedAccount>("/api/v1/admin/users", {
     method: "POST",
     body: JSON.stringify(account),
   }),
+  resetTenantPassword: (id: string) => apiRequest<AdminTenantCredentials>(`/api/v1/admin/tenants/${encodeURIComponent(id)}/temporary-password`, { method: "POST" }),
   systemHealth: async () => {
     await apiRequest<ApiUser>("/api/v1/users/me");
     return { status: "UP" as const };

@@ -752,7 +752,7 @@ function Maintenance({
             fields: [
               {
                 label: "Issue type",
-                options: ["App issue", "Login or OTP", "Payment issue", "Receipt issue"],
+                options: ["App issue", "Login issue", "Payment issue", "Receipt issue"],
               },
               { label: "What happened?", placeholder: "Describe the technical issue" },
             ],
@@ -1294,11 +1294,12 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
               icon: "plus",
               fields: [
                 { label: "Full name", placeholder: "Enter full name" },
+                { label: "Username", placeholder: "Choose a sign-in username" },
                 { label: "Mobile number", placeholder: "+91 98765 43210" },
                 { label: "Role", options: ["Tenant", "House owner", "Technical admin"] },
               ],
-              primaryLabel: "Send invite",
-              successMessage: "User invitation sent",
+              primaryLabel: "Create account",
+              successMessage: "Account created. Share the temporary password securely; the user must change it at first sign-in.",
             })
           }
         >
@@ -1342,9 +1343,8 @@ function Users({ openPanel }: { openPanel: OpenPanel }) {
                   ["Mobile", "+91 98765 43210"],
                   ["Last sign-in", "24/06/2025, 09:18 AM"],
                 ],
-                primaryLabel: u[3] === "Invite pending" ? "Resend invite" : "Send password reset",
-                successMessage:
-                  u[3] === "Invite pending" ? "Invitation resent" : "Password reset link sent",
+                primaryLabel: "Reset temporary password",
+                successMessage: "Temporary password reset. Share it securely; the user must change it at next sign-in.",
               })
             }
           >
@@ -1440,7 +1440,7 @@ function Support({ openPanel }: { openPanel: OpenPanel }) {
           "Unable to reset password",
           "Receipt download failed",
           "App closes after login",
-          "OTP arrives too late",
+          "I cannot sign in",
         ].map((x, i) => (
           <button
             className="queue-row"

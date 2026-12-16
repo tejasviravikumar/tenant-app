@@ -18,6 +18,8 @@ public class UserAccount {
     private String id;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
     private UserRole role;
+    @Column(nullable = false, length = 80)
+    private String username;
     @Column(nullable = false, unique = true, length = 320)
     private String email;
     @Column(unique = true, length = 32)
@@ -41,8 +43,9 @@ public class UserAccount {
 
     protected UserAccount() {}
 
-    public UserAccount(UserRole role, String email, String fullName, String passwordHash, AccountStatus status) {
+    public UserAccount(UserRole role, String username, String email, String fullName, String passwordHash, AccountStatus status) {
         this.role = role;
+        this.username = username.trim();
         this.email = email.trim().toLowerCase();
         this.fullName = fullName.trim();
         this.passwordHash = passwordHash;
@@ -59,6 +62,7 @@ public class UserAccount {
 
     public String getId() { return id; }
     public UserRole getRole() { return role; }
+    public String getUsername() { return username; }
     public String getEmail() { return email; }
     public String getPhone() { return phone; }
     public String getFullName() { return fullName; }

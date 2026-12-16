@@ -12,7 +12,6 @@ These are unresolved product or operational choices. They must not be treated as
 | Rent generation timing/time zone | Job schedule, retries and billing-period cutoff. | Local property time zone (Asia/Kolkata appears in prototype context); confirm authoritative property zone and day/time. |
 | Proration at move-in/move-out | Defines first/last period rent. | Full month; daily proration; manual adjustment. |
 | Assignment uniqueness | Requirement says prevent multi-house tenant assignment unless explicitly supported. | Enforce one active assignment per tenant (proposed default); allow multiple after explicit decision. |
-| Tenant invitation delivery and expiry | Activation flow needs transport and token lifetime. | SMS/email/both; expiry and resend policy. |
 | Security deposit collection tracking | Amount is entered at assignment; whether and how collected must be decided. | Track expected amount only; add collection/payment records. Schema supports amount and optional collection status/reference. |
 | Deposit changes after assignment | Controls history and tenant visibility. | Disallow; Owner adjustment with audit trail. |
 | Move-out notice and completion criteria | Approval, effective end and vacancy timing depend on operational checklist. | Required notice days, key return/inspection/dues rules. No threshold assumed. |

@@ -11,9 +11,6 @@ spring:
     password: ${DATABASE_PASSWORD}
 
 app:
-  email:
-    resend-api-key: ${RESEND_API_KEY:}
-    from-address: ${EMAIL_FROM_ADDRESS:}
   jwt:
     secret: ${JWT_SECRET}
   cors:

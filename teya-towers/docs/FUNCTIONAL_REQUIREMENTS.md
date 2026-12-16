@@ -84,11 +84,11 @@ Actors: **Owner** (property operations), **Admin** (application accounts and tec
 
 ### 2. User Management
 - **Purpose:** Manage application account access and create tenant accounts.
-- **Actions:** Search/list users; view account details; create Tenant, Owner, or Admin accounts with full name, email, and phone; handle access/login problems; initiate approved password reset flow; enable/disable accounts where policy permits.
-- **Behavior:** Admin-created accounts use a one-time temporary credential and a secure credential setup/reset mechanism. Account creation requires an authenticated Admin; public registration cannot grant privileged roles. Admin cannot assign a tenant to a house or change property information.
+- **Actions:** Search/list users; view account details; create Tenant, Owner, or Admin accounts with a username, contact details, and temporary password; reset tenant passwords; enable/disable accounts where policy permits.
+- **Behavior:** Admin-created accounts use a temporary password and must change it at first sign-in. Admin password resets set a new temporary password and require a change at next sign-in. Account creation requires an authenticated Admin; public registration cannot grant privileged roles. Admin cannot assign a tenant to a house or change property information.
 - **Information:** User ID, role, name, email, phone, account state, creation/last-login timestamps and support-relevant access state.
-- **Validation:** Unique normalized email (and phone if chosen); only permitted roles can be created; valid state transitions; reset/invitation tokens single-use and expiring per confirmed policy.
-- **Success/failure:** Return account/invitation state without secrets; duplicate/conflicting accounts return validation error.
+- **Validation:** Unique normalized username, contact email, and phone; only permitted roles can be created; valid account state transitions.
+- **Success/failure:** Return a generated temporary password only in the create/reset response; store only BCrypt password hashes. Duplicate/conflicting accounts return validation error.
 - **Permissions:** Admin manages account access and tenant creation. Owner may view tenant details required for property operations but does not administer credentials. Tenant sees own profile only.
 
 ### 3. Technical Support

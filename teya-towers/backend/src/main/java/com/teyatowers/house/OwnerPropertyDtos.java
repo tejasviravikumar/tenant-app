@@ -17,7 +17,7 @@ public final class OwnerPropertyDtos {
                             String billingPeriod, BigDecimal rentAmount, BigDecimal maintenanceCharge,
                             BigDecimal amountDue, BigDecimal amountPaid, BigDecimal balance, String dueDate,
                             BigDecimal securityDepositAmount) {}
-    public record PendingTenant(String id, String fullName, String email, String phone) {}
+    public record PendingTenant(String id, String username, String fullName, String email, String phone) {}
     public record ApprovalRequest(@NotBlank @Pattern(regexp="FF1|FF2|SF2|GF1|GF2") String houseCode,
                                  @NotNull @DecimalMin("0.00") @Digits(integer=10, fraction=2) BigDecimal securityDepositAmount,
                                  @NotNull @DecimalMin("0.01") @Digits(integer=10, fraction=2) BigDecimal monthlyRent) {}
