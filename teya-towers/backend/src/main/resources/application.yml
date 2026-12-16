@@ -6,20 +6,6 @@ server:
     include-stacktrace: never
 
 spring:
-  mail:
-    host: ${SMTP_HOST:}
-    port: ${SMTP_PORT:587}
-    username: ${SMTP_USERNAME:}
-    password: ${SMTP_PASSWORD:}
-    properties:
-      mail:
-        smtp:
-          auth: ${SMTP_AUTH:true}
-          starttls:
-            enable: ${SMTP_STARTTLS:true}
-          connectiontimeout: 5000
-          timeout: 5000
-          writetimeout: 5000
   config:
     import:
       - optional:file:./.env[.properties]
@@ -63,6 +49,7 @@ management:
 
 app:
   email:
+    resend-api-key: ${RESEND_API_KEY:}
     from-address: ${EMAIL_FROM_ADDRESS:}
   jwt:
     issuer: teya-towers-api

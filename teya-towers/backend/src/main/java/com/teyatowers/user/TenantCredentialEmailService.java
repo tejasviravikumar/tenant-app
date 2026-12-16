@@ -1,28 +1,30 @@
 package com.teyatowers.user;
 
-import com.teyatowers.common.ApiException;
 import com.teyatowers.auth.OtpDelivery;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailAuthenticationException;
-import org.springframework.mail.MailException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.stereotype.Service;
+import com.teyatowers.common.ApiException;
+import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 @Service
 public class TenantCredentialEmailService implements OtpDelivery {
     private static final Logger log = LoggerFactory.getLogger(TenantCredentialEmailService.class);
-    private final ObjectProvider<JavaMailSender> mailSenderProvider;
+    private final RestClient client;
+    private final String apiKey;
     private final String fromAddress;
 
-    public TenantCredentialEmailService(ObjectProvider<JavaMailSender> mailSenderProvider,
-                                       @Value("${app.email.from-address:}") String fromAddress) {
-        this.mailSenderProvider = mailSenderProvider;
+    public TenantCredentialEmailService(RestClient.Builder builder,
+                                        @Value("${app.email.resend-api-key:}") String apiKey,
+                                        @Value("${app.email.from-address:}") String fromAddress) {
+        this.client = builder.build();
+        this.apiKey = apiKey;
         this.fromAddress = fromAddress;
     }
 
@@ -37,42 +39,46 @@ public class TenantCredentialEmailService implements OtpDelivery {
 
     @Override
     public void send(String destination, String otp) {
-        sendEmail(destination, "Your Teya Towers verification code", "Your verification code is " + otp + ". It expires in 10 minutes.");
+        sendEmail(destination, "Your Teya Towers verification code",
+                "Your verification code is " + otp + ". It expires in 10 minutes.");
     }
 
     private void sendEmail(String destination, String subject, String body) {
-        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        if (mailSender == null || fromAddress == null || fromAddress.isBlank()) {
-            throw ApiException.unavailable("Email delivery is not configured. Add SMTP settings and EMAIL_FROM_ADDRESS to the backend environment.");
+        if (apiKey == null || apiKey.isBlank() || fromAddress == null || fromAddress.isBlank()) {
+            throw ApiException.unavailable("Email delivery is not configured. Set RESEND_API_KEY and EMAIL_FROM_ADDRESS in the backend environment.");
         }
-        String maskedRecipient = maskAddress(destination);
-        log.info("SMTP email delivery started; recipient={}", maskedRecipient);
+
+        String recipient = maskAddress(destination);
+        log.info("Resend email delivery started; recipient={}", recipient);
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(fromAddress);
-            helper.setTo(destination);
-            helper.setSubject(subject);
-            helper.setText(body, false);
-            mailSender.send(message);
-            log.info("SMTP email delivery succeeded; recipient={}", maskedRecipient);
-        } catch (MailAuthenticationException exception) {
-            log.error("SMTP authentication failed; recipient={}. Check the Gmail username and App Password configured in the backend.", maskedRecipient);
-            throw ApiException.unavailable("Email provider authentication failed. Check SMTP_USERNAME and the Gmail App Password in the backend environment.");
-        } catch (MailException exception) {
-            if (hasAuthenticationFailure(exception)) {
-                log.error("SMTP authentication failed; recipient={}. Check the Gmail username and App Password configured in the backend.", maskedRecipient);
-                throw ApiException.unavailable("Email provider authentication failed. Check SMTP_USERNAME and the Gmail App Password in the backend environment.");
+            client.post()
+                    .uri("https://api.resend.com/emails")
+                    .headers(headers -> headers.setBearerAuth(apiKey))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "from", fromAddress,
+                            "to", List.of(destination),
+                            "subject", subject,
+                            "text", body))
+                    .retrieve()
+                    .toBodilessEntity();
+            log.info("Resend accepted email; recipient={}", recipient);
+        } catch (RestClientResponseException exception) {
+            int status = exception.getStatusCode().value();
+            log.error("Resend rejected email; recipient={}, httpStatus={}", recipient, status);
+            if (status == 401) {
+                throw ApiException.unavailable("Resend rejected the API key (HTTP 401). Check RESEND_API_KEY in the backend environment.");
             }
-            boolean connectionFailure = hasConnectionFailure(exception);
-            String failureType = connectionFailure ? "connection" : "delivery";
-            log.error("SMTP {} failure; recipient={}, causeType={}", failureType, maskedRecipient, rootCauseType(exception));
-            throw ApiException.unavailable(connectionFailure
-                    ? "The email server could not be reached. Check SMTP_HOST, SMTP_PORT, and Render outbound SMTP access."
-                    : "The SMTP server rejected the email. Check the Gmail account, sender address, and message delivery settings.");
-        } catch (MessagingException exception) {
-            log.error("SMTP message construction failed; recipient={}, causeType={}", maskedRecipient, exception.getClass().getSimpleName());
-            throw ApiException.unavailable("The email could not be sent. Try again.");
+            if (status == 403) {
+                throw ApiException.unavailable("Resend forbade this email (HTTP 403). Check that EMAIL_FROM_ADDRESS is verified and this recipient is permitted for your account.");
+            }
+            throw ApiException.unavailable("Resend rejected email delivery (HTTP " + status + "). Check the Resend logs for this request.");
+        } catch (ResourceAccessException exception) {
+            log.error("Could not connect to Resend API; recipient={}, causeType={}", recipient, rootCauseType(exception));
+            throw ApiException.unavailable("The email service could not be reached. Check the backend's outbound HTTPS connection and try again.");
+        } catch (Exception exception) {
+            log.error("Email request failed before Resend accepted it; recipient={}, errorType={}", recipient, exception.getClass().getSimpleName());
+            throw ApiException.unavailable("The email could not be sent. Check the backend logs and try again.");
         }
     }
 
@@ -85,27 +91,12 @@ public class TenantCredentialEmailService implements OtpDelivery {
         return visible + "***@" + address.substring(at + 1);
     }
 
-    private static boolean hasConnectionFailure(Throwable exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof java.net.ConnectException
-                    || cause instanceof java.net.SocketException
-                    || cause instanceof java.net.SocketTimeoutException
-                    || cause instanceof java.net.UnknownHostException) return true;
-        }
-        return false;
-    }
-
-    private static boolean hasAuthenticationFailure(Throwable exception) {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof MailAuthenticationException
-                    || cause.getClass().getSimpleName().equals("AuthenticationFailedException")) return true;
-        }
-        return false;
-    }
-
     private static String rootCauseType(Throwable exception) {
         Throwable cause = exception;
-        while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+        int depth = 0;
+        while (cause.getCause() != null && cause.getCause() != cause && depth++ < 16) {
+            cause = cause.getCause();
+        }
         return cause.getClass().getSimpleName();
     }
 }
