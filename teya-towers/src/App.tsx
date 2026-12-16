@@ -187,6 +187,7 @@ const roleTabs: Record<Role, { label: string; icon: IconName }[]> = {
     { label: "Overview", icon: "chart" },
     { label: "Property", icon: "building" },
     { label: "Payments", icon: "wallet" },
+    { label: "Requests", icon: "tool" },
     { label: "Profile", icon: "user" },
   ],
   Admin: [
@@ -382,6 +383,10 @@ function formatMoney(amount: number, currency = "INR") {
 function formatDateTime(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function todayInIndia() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }
 
 function minimumMoveOutDate() {
@@ -599,9 +604,17 @@ function OwnerPayments({
 function Maintenance({
   openRequest,
   openPanel,
+  requests,
+  loading,
+  error,
+  onRefresh,
 }: {
   openRequest: () => void;
   openPanel: OpenPanel;
+  requests: SupportTicket[];
+  loading: boolean;
+  error: string;
+  onRefresh: () => void;
 }) {
   return (
     <div className="page">
@@ -616,81 +629,21 @@ function Maintenance({
         </span>
         <div>
           <b>New maintenance request</b>
-          <small>Add details and photos</small>
+          <small>Describe the issue and choose a category</small>
         </div>
         <Icon name="arrow" />
       </button>
-      <SectionTitle title="Active requests" />
-      <article className="ticket-card">
-        <div className="ticket-top">
-          <span className="soft-icon">
-            <Icon name="tool" />
-          </span>
-          <Status tone="blue">In progress</Status>
-        </div>
-        <h3>Kitchen tap leaking</h3>
-        <p>Request #MT-1042 · Raised 21/06/2025</p>
-        <div className="progress-line">
-          <i />
-          <i />
-          <i />
-          <i className="muted" />
-        </div>
-        <div className="ticket-meta">
-          <span>
-            Assigned to<b>Ravi Plumbing</b>
-          </span>
-          <span>
-            Expected<b>Today, 4–6 PM</b>
-          </span>
-        </div>
-        <button
-          className="secondary"
-          onClick={() =>
-            openPanel({
-              title: "Kitchen tap leaking",
-              description: "Request #MT-1042 · In progress",
-              icon: "tool",
-              rows: [
-                ["Raised", "21/06/2025"],
-                ["Assigned to", "Ravi Plumbing"],
-                ["Visit", "Today, 4:00–6:00 PM"],
-                ["Latest update", "Technician confirmed"],
-              ],
-            })
-          }
-        >
-          View updates
-        </button>
-      </article>
-      <SectionTitle title="Other requests" />
-      <div className="list-card">
-        <button
-          className="simple-row"
-          onClick={() =>
-            openPanel({
-              title: "Bedroom AC servicing",
-              description: "This request was resolved on 12/05/2025.",
-              icon: "check",
-              rows: [
-                ["Request", "#MT-0998"],
-                ["Service partner", "Cool Air Services"],
-                ["Resolution", "Filter cleaned and gas checked"],
-              ],
-            })
-          }
-        >
-          <span className="soft-icon green-bg">
-            <Icon name="check" />
-          </span>
-          <span>
-            <b>Bedroom AC servicing</b>
-            <small>Resolved · 12 May</small>
-          </span>
-          <Icon name="chevron" />
-        </button>
-      </div>
-      <SectionTitle title="Moving out?" />
+      <SectionTitle title="Your maintenance requests" action="Refresh" onAction={onRefresh} />
+      {error && <div className="api-error" role="alert"><span>{error}</span><button type="button" onClick={onRefresh}>Retry</button></div>}
+      {loading ? <div className="list-card empty-state">Loading maintenance requests...</div> : requests.length === 0 ? <div className="list-card empty-state">You have not submitted any maintenance requests.</div> : requests.map((request) => (
+        <article className="ticket-card" key={request.id}>
+          <div className="ticket-top"><span className="soft-icon"><Icon name="tool" /></span><Status tone={request.status === "RESOLVED" ? "green" : request.status === "IN_PROGRESS" ? "blue" : "amber"}>{request.status.replace("_", " ")}</Status></div>
+          <h3>{request.subject}</h3>
+          <p>Raised {formatDateTime(request.createdAt)}</p>
+          <p>{request.description}</p>
+          <button className="secondary" type="button" onClick={() => openPanel({ title: request.subject, description: `Request status: ${request.status.replace("_", " ")}`, icon: "tool", rows: [["Request ID", request.id], ["Raised", formatDateTime(request.createdAt)], ["Details", request.description]] })}>View request</button>
+        </article>
+      ))}      <SectionTitle title="Moving out?" />
       <section className="move-card">
         <div>
           <h3>Plan your move-out</h3>
@@ -750,6 +703,32 @@ function Maintenance({
       </button>
     </div>
   );
+}
+
+function OwnerMaintenance({
+  requests,
+  loading,
+  error,
+  onRefresh,
+  onStatusChange,
+}: {
+  requests: SupportTicket[];
+  loading: boolean;
+  error: string;
+  onRefresh: () => void;
+  onStatusChange: (request: SupportTicket, status: "IN_PROGRESS" | "RESOLVED") => void;
+}) {
+  return <div className="page">
+    <div className="page-heading"><span>PROPERTY SUPPORT</span><h1>Maintenance requests</h1><p>Review tenant requests and keep tenants updated as work progresses.</p></div>
+    {error && <div className="api-error" role="alert"><span>{error}</span><button type="button" onClick={onRefresh}>Retry</button></div>}
+    <SectionTitle title="Tenant requests" action="Refresh" onAction={onRefresh} />
+    {loading ? <div className="list-card empty-state">Loading maintenance requests...</div> : requests.length === 0 ? <div className="list-card empty-state">No tenant maintenance requests yet.</div> : requests.map((request) => <article className="ticket-card" key={request.id}>
+      <div className="ticket-top"><span><b>{request.requesterName}</b> · {request.requesterEmail}</span><Status tone={request.status === "RESOLVED" ? "green" : request.status === "IN_PROGRESS" ? "blue" : "amber"}>{request.status.replace("_", " ")}</Status></div>
+      <h3>{request.subject}</h3><p>Raised {formatDateTime(request.createdAt)}</p><p>{request.description}</p>
+      {request.status === "OPEN" && <button className="primary compact" type="button" onClick={() => onStatusChange(request, "IN_PROGRESS")}>Mark in progress</button>}
+      {request.status === "IN_PROGRESS" && <button className="primary compact" type="button" onClick={() => onStatusChange(request, "RESOLVED")}>Mark resolved</button>}
+    </article>)}
+  </div>;
 }
 
 function OwnerOverview({
@@ -844,9 +823,13 @@ function Houses() {
   const [property, setProperty] = useState<OwnerPropertyData | null>(null);
   const [selected, setSelected] = useState("All");
   const [selectedTenantId, setSelectedTenantId] = useState("");
+  const [editingRentHouse, setEditingRentHouse] = useState<OwnerPropertyData["houses"][number] | null>(null);
   const [houseCode, setHouseCode] = useState("");
   const [securityDepositAmount, setSecurityDepositAmount] = useState("");
   const [monthlyRent, setMonthlyRent] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [editMonthlyRent, setEditMonthlyRent] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -877,10 +860,19 @@ function Houses() {
   const visible = houses.filter((house) => selected === "All" || (selected === "Vacant" ? !house.tenantId : Boolean(house.tenantId)));
   const selectTenant = (tenantId: string) => {
     setSelectedTenantId(tenantId);
+    setEditingRentHouse(null);
     setApprovalMessage("");
     setHouseCode(available[0]?.houseCode ?? "");
     setSecurityDepositAmount("");
     setMonthlyRent("");
+    setDueDate(todayInIndia());
+    setError("");
+  };
+  const selectRentEdit = (house: OwnerPropertyData["houses"][number]) => {
+    setSelectedTenantId("");
+    setEditingRentHouse(house);
+    setEditMonthlyRent(String(house.rentAmount || ""));
+    setEditDueDate(house.dueDate && house.dueDate >= todayInIndia() ? house.dueDate : todayInIndia());
     setError("");
   };
   const approve = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -890,12 +882,26 @@ function Houses() {
     setError("");
     try {
       const approvedName = selectedTenant?.fullName ?? "Tenant";
-      const updated = await api.approveTenant(selectedTenantId, houseCode, Number(securityDepositAmount), Number(monthlyRent));
-      setApprovalMessage(`${approvedName} is approved and assigned to ${houseCode}.`);
+      const updated = await api.approveTenant(selectedTenantId, houseCode, Number(securityDepositAmount), Number(monthlyRent), dueDate);
+      setApprovalMessage(`${approvedName} is approved and assigned to ${houseCode}. Their first rent record is ready.`);
       setProperty(updated);
       setSelectedTenantId("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Tenant approval could not be saved.");
+    } finally { setSaving(false); }
+  };
+  const updateRent = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingRentHouse) return;
+    setSaving(true);
+    setError("");
+    try {
+      const code = editingRentHouse.houseCode;
+      setProperty(await api.updateHouseRent(code, Number(editMonthlyRent), editDueDate));
+      setApprovalMessage(`Rent and due date updated for ${code}. The tenant has been notified.`);
+      setEditingRentHouse(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Rent details could not be updated.");
     } finally { setSaving(false); }
   };
   const selectedTenant = property?.pendingTenants.find((tenant) => tenant.id === selectedTenantId);
@@ -936,8 +942,20 @@ function Houses() {
           <label className="panel-field approval-house-field"><span>Choose house</span><select required value={houseCode} onChange={(event) => setHouseCode(event.target.value)}>{available.map((house) => <option key={house.houseCode} value={house.houseCode}>{house.houseCode}</option>)}</select></label>
           <label className="panel-field approval-house-field"><span>Advance / security deposit (₹)</span><input required type="number" min="0" step="0.01" inputMode="decimal" value={securityDepositAmount} onChange={(event) => setSecurityDepositAmount(event.target.value)} placeholder="Enter deposit amount" /></label>
           <label className="panel-field approval-house-field"><span>Monthly rent (₹)</span><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={monthlyRent} onChange={(event) => setMonthlyRent(event.target.value)} placeholder="Enter monthly rent" /></label>
+          <label className="panel-field approval-house-field"><span>First rent due date</span><input required type="date" min={todayInIndia()} value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
           {!available.length && <div className="api-error">All houses already have an active tenant.</div>}
           <div className="approval-popup-actions"><button className="secondary" type="button" onClick={() => setSelectedTenantId("")}>Cancel</button><button className="primary compact" type="submit" disabled={saving || !available.length}>{saving ? "Approving?" : "Approve"}</button></div>
+        </form>
+      </div>}
+      {editingRentHouse && <div className="approval-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditingRentHouse(null); }}>
+        <form className="tenant-approval-popup" role="dialog" aria-modal="true" aria-labelledby="edit-rent-dialog-title" onSubmit={(event) => void updateRent(event)}>
+          <button className="approval-popup-close" type="button" aria-label="Close" onClick={() => setEditingRentHouse(null)}><Icon name="close" size={16} /></button>
+          <span className="approval-popup-kicker">RENT DETAILS</span>
+          <h2 id="edit-rent-dialog-title">Edit rent for {editingRentHouse.houseCode}</h2>
+          <p>The tenant will be notified when you save these changes.</p>
+          <label className="panel-field approval-house-field"><span>Monthly rent</span><input required type="number" min="0.01" step="0.01" inputMode="decimal" value={editMonthlyRent} onChange={(event) => setEditMonthlyRent(event.target.value)} /></label>
+          <label className="panel-field approval-house-field"><span>Next rent due date</span><input required type="date" min={todayInIndia()} value={editDueDate} onChange={(event) => setEditDueDate(event.target.value)} /></label>
+          <div className="approval-popup-actions"><button className="secondary" type="button" onClick={() => setEditingRentHouse(null)}>Cancel</button><button className="primary compact" type="submit" disabled={saving}>{saving ? "Saving…" : "Save rent details"}</button></div>
         </form>
       </div>}
       <SectionTitle title="House assignments" />
@@ -950,7 +968,7 @@ function Houses() {
           {house.tenantEmail && <small>{house.tenantEmail}</small>}
           {house.tenantPhone && <small>{house.tenantPhone}</small>}
           <Status tone={house.tenantId ? "green" : "blue"}>{house.tenantId ? "Occupied" : "Vacant"}</Status>
-          {house.tenantId && <div className="rent-line"><span>Rent {formatMoney(house.rentAmount)}<br />Deposit {formatMoney(house.securityDepositAmount ?? 0)}<br />Balance {formatMoney(house.balance)}</span><b>{house.billingPeriod ?? "No rent period"}</b></div>}
+          {house.tenantId && <><div className="rent-line"><span>Rent {formatMoney(house.rentAmount)}<br />Deposit {formatMoney(house.securityDepositAmount ?? 0)}<br />Balance {formatMoney(house.balance)}<br />Due {house.dueDate ?? "Set due date"}</span><b>{house.billingPeriod ?? "Rent not set"}</b></div><button className="secondary compact" type="button" onClick={() => selectRentEdit(house)}>Edit rent and due date</button></>}
         </article>)}
         {!visible.length && <p className="empty-state">No houses match this filter.</p>}
       </div>}
@@ -1363,6 +1381,7 @@ function BottomSheet({
   rent,
   qrCode,
   onSubmitPayment,
+  onSubmitRequest,
 }: {
   type: "payment" | "request";
   close: () => void;
@@ -1370,8 +1389,10 @@ function BottomSheet({
   rent?: RentRecord | null;
   qrCode?: QrCode | null;
   onSubmitPayment?: (file: File, paidOn: string) => Promise<void>;
+  onSubmitRequest?: (category: string, description: string) => Promise<void>;
 }) {
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("Plumbing");
   const [proof, setProof] = useState<File | null>(null);
   const [paidOn, setPaidOn] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()));
   const [error, setError] = useState("");
@@ -1394,7 +1415,17 @@ function BottomSheet({
     }
     if (description.trim().length < 8) { setError("Please add at least 8 characters."); return; }
     setLoading(true);
-    window.setTimeout(() => { setLoading(false); close(); success("Request submitted successfully"); }, 1100);
+    setError("");
+    try {
+      if (!onSubmitRequest) throw new Error("Maintenance requests are unavailable.");
+      await onSubmitRequest(category, description.trim());
+      close();
+      success("Maintenance request sent to the owner.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Maintenance request could not be submitted.");
+    } finally {
+      setLoading(false);
+    }
   };
   return (
     <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && close()}>
@@ -1417,7 +1448,7 @@ function BottomSheet({
           <h2>New request</h2>
           <p>Tell us what needs attention.</p>
           <label className="field-label" htmlFor="category">Category</label>
-          <select id="category"><option>Plumbing</option><option>Electrical</option><option>Water supply</option><option>Kitchen</option><option>Other</option></select>
+          <select id="category" value={category} onChange={(event) => setCategory(event.target.value)}><option>Plumbing</option><option>Electrical</option><option>Water supply</option><option>Kitchen</option><option>Other</option></select>
           <label className="field-label" htmlFor="description">Describe the issue</label>
           <textarea id="description" value={description} onChange={(event) => { setDescription(event.target.value); setError(""); }} placeholder="Describe what needs attention" />
           {error && <span className="field-error">{error}</span>}
@@ -1776,6 +1807,9 @@ export default function App() {
   const [ownerQr, setOwnerQr] = useState<QrCode | null>(null);
   const [ownerPaymentsLoading, setOwnerPaymentsLoading] = useState(false);
   const [ownerPaymentsError, setOwnerPaymentsError] = useState("");
+  const [maintenanceRequests, setMaintenanceRequests] = useState<SupportTicket[]>([]);
+  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
+  const [maintenanceError, setMaintenanceError] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
   const role = user ? appRole(user) : "Tenant";
 
@@ -1795,6 +1829,18 @@ export default function App() {
     setOwnerQr(qrResult.status === "fulfilled" ? qrResult.value : null);
     if (showLoading) setOwnerPaymentsLoading(false);
   };
+  const refreshMaintenanceRequests = async (showLoading = true) => {
+    if (!user || (user.role !== "TENANT" && user.role !== "OWNER")) return;
+    if (showLoading) setMaintenanceLoading(true);
+    setMaintenanceError("");
+    try {
+      setMaintenanceRequests(user.role === "OWNER" ? await api.ownerMaintenanceRequests() : await api.tenantMaintenanceRequests());
+    } catch (reason) {
+      setMaintenanceError(reason instanceof Error ? reason.message : "Maintenance requests could not be loaded.");
+    } finally {
+      if (showLoading) setMaintenanceLoading(false);
+    }
+  };
   const showNotifications = async () => {
     try {
       const result = await api.notifications();
@@ -1810,7 +1856,9 @@ export default function App() {
           if (item.resourceType === "TENANT" && role === "Owner") navigate("Property");
           else if ((item.resourceType === "PAYMENT" || item.resourceType === "PAYMENT_SUBMISSION") && role === "Owner") navigate("Payments");
           else if (item.resourceType === "MOVE_OUT_REQUEST" && role === "Owner") navigate("Property");
+          else if (item.resourceType === "SUPPORT_TICKET" && role === "Owner") navigate("Requests");
           else if (item.resourceType === "PAYMENT_SUBMISSION" && role === "Tenant") navigate("Payments");
+          else if (item.resourceType === "RENT_RECORD" && role === "Tenant") navigate("Payments");
           else if (item.resourceType === "SUPPORT_TICKET" && role === "Admin") navigate("Support");
           else if (item.resourceType === "SUPPORT_TICKET" && role === "Tenant") navigate("Requests");
           setPanel(null);
@@ -1867,6 +1915,13 @@ export default function App() {
       if (user.role === "OWNER") void refreshOwnerPayments(false);
       else if (user.role === "TENANT") void refreshTenantPayments(false);
     }, 45000);
+    return () => window.clearInterval(timer);
+  }, [user?.id, active]);
+
+  useEffect(() => {
+    if (!user || active !== "Requests" || (user.role !== "TENANT" && user.role !== "OWNER")) return;
+    void refreshMaintenanceRequests();
+    const timer = window.setInterval(() => void refreshMaintenanceRequests(false), 30000);
     return () => window.clearInterval(timer);
   }, [user?.id, active]);
 
@@ -1928,6 +1983,19 @@ export default function App() {
     await api.submitTenantProof(form);
     await refreshTenantPayments();
   };
+  const submitMaintenanceRequest = async (category: string, description: string) => {
+    await api.createMaintenanceRequest(category, description);
+    await refreshMaintenanceRequests(false);
+  };
+  const updateMaintenanceStatus = async (request: SupportTicket, status: "IN_PROGRESS" | "RESOLVED") => {
+    try {
+      await api.updateMaintenanceRequest(request.id, status);
+      await refreshMaintenanceRequests(false);
+      setToast("Maintenance request updated; tenant notified.");
+    } catch (reason) {
+      setMaintenanceError(reason instanceof Error ? reason.message : "Maintenance request could not be updated.");
+    }
+  };
   const uploadOwnerQr = async (file: File, upiId: string) => {
     const form = new FormData();
     form.append("image", file, file.name);
@@ -1951,12 +2019,13 @@ export default function App() {
     if (active === "Profile") return <Profile role={role} user={user} startTour={() => setTour(true)} openPanel={setPanel} onSaveProfile={saveProfile} />;
     if (role === "Tenant") {
       if (active === "Payments") return <Payments data={tenantPayments} loading={tenantPaymentsLoading} error={tenantPaymentsError} onRefresh={() => void refreshTenantPayments()} openPay={openPayment} />;
-      if (active === "Requests") return <Maintenance openRequest={() => setSheet("request")} openPanel={setPanel} />;
+      if (active === "Requests") return <Maintenance openRequest={() => setSheet("request")} openPanel={setPanel} requests={maintenanceRequests} loading={maintenanceLoading} error={maintenanceError} onRefresh={() => void refreshMaintenanceRequests()} />;
       return <TenantHome navigate={navigate} pay={() => navigate("Payments")} openPanel={setPanel} payments={tenantPayments} user={user} />;
     }
     if (role === "Owner") {
       if (active === "Payments") return <OwnerPayments submissions={ownerSubmissions} qrCode={ownerQr} loading={ownerPaymentsLoading} error={ownerPaymentsError} onRefresh={() => void refreshOwnerPayments()} onQrUpload={uploadOwnerQr} onReview={reviewPayment} onHistory={api.verificationHistory} />;
       if (active === "Property") return <Houses />;
+      if (active === "Requests") return <OwnerMaintenance requests={maintenanceRequests} loading={maintenanceLoading} error={maintenanceError} onRefresh={() => void refreshMaintenanceRequests()} onStatusChange={(request, status) => void updateMaintenanceStatus(request, status)} />;
       return <OwnerOverview navigate={navigate} openPanel={setPanel} user={user} submissions={ownerSubmissions} loading={ownerPaymentsLoading} />;
     }
     if (active === "Users") return <Users openPanel={setPanel} />;
@@ -1974,7 +2043,7 @@ export default function App() {
         </div>
         <BottomNav role={role} active={active} setActive={navigate} />
         {sheet === "payment" && <BottomSheet type="payment" rent={rentForPayment} qrCode={tenantPayments?.qrCode} onSubmitPayment={submitPayment} close={() => setSheet(null)} success={setToast} />}
-        {sheet === "request" && <BottomSheet type="request" close={() => setSheet(null)} success={setToast} />}
+        {sheet === "request" && <BottomSheet type="request" close={() => setSheet(null)} success={setToast} onSubmitRequest={submitMaintenanceRequest} />}
         {panel && <ActionSheet panel={panel} close={() => setPanel(null)} success={setToast} />}
         {toast && <div className="toast"><span><Icon name="check" size={17} /></span>{toast}</div>}
         {tour && <Tour role={role} setRole={() => undefined} close={closeTour} />}

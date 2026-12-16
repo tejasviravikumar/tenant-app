@@ -58,5 +58,11 @@ public class RentRecord {
     public String getDueDate() { return dueDate; }
     public RentStatus getStatus() { return status; }
     public long balancePaise() { return Math.max(0, amountDuePaise - amountPaidPaise); }
+    public void updateRent(long rentAmountPaise, String dueDate, String now) {
+        if (status != RentStatus.PENDING) throw new IllegalStateException("Only pending rent records can be edited.");
+        this.amountDuePaise = rentAmountPaise + maintenanceAmountPaise;
+        this.dueDate = dueDate;
+        this.updatedAt = now;
+    }
     public void markPaid(String now) { amountPaidPaise = amountDuePaise; status = RentStatus.PAID; updatedAt = now; }
 }

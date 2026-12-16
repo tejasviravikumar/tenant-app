@@ -6,6 +6,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -31,5 +32,11 @@ public class OwnerPropertyController {
     public OwnerPropertyDtos.Property approveTenant(@PathVariable String tenantId,
                                                     @Valid @RequestBody OwnerPropertyDtos.ApprovalRequest request) {
         return property.approveTenant(tenantId, request);
+    }
+
+    @PatchMapping("/houses/{houseCode}/rent")
+    public OwnerPropertyDtos.Property updateRent(@PathVariable String houseCode,
+                                                 @Valid @RequestBody OwnerPropertyDtos.RentUpdateRequest request) {
+        return property.updateRent(houseCode, request);
     }
 }

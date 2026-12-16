@@ -2,14 +2,21 @@ package com.teyatowers.house;
 
 import com.teyatowers.common.ApiException;
 import com.teyatowers.notification.NotificationService;
+import com.teyatowers.payment.PaymentStatus;
+import com.teyatowers.payment.PaymentSubmissionRepository;
 import com.teyatowers.rent.RentRecord;
 import com.teyatowers.rent.RentRecordRepository;
+import com.teyatowers.rent.RentStatus;
 import com.teyatowers.user.AccountStatus;
 import com.teyatowers.user.UserAccount;
 import com.teyatowers.user.UserAccountRepository;
 import com.teyatowers.user.UserRole;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -20,15 +27,17 @@ public class OwnerPropertyService {
     private final HouseRepository houses;
     private final TenantAssignmentRepository assignments;
     private final RentRecordRepository rentRecords;
+    private final PaymentSubmissionRepository payments;
     private final UserAccountRepository users;
     private final NotificationService notifications;
 
     public OwnerPropertyService(HouseRepository houses, TenantAssignmentRepository assignments,
-                                RentRecordRepository rentRecords, UserAccountRepository users,
+                                RentRecordRepository rentRecords, PaymentSubmissionRepository payments, UserAccountRepository users,
                                 NotificationService notifications) {
         this.houses = houses;
         this.assignments = assignments;
         this.rentRecords = rentRecords;
+        this.payments = payments;
         this.users = users;
         this.notifications = notifications;
     }
@@ -73,8 +82,50 @@ public class OwnerPropertyService {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_DEPOSIT_AMOUNT",
                     "Security deposit must be a valid INR amount with at most two decimal places.");
         }
-        assignments.save(new TenantAssignment(house.getHouseCode(), tenantId, LocalDate.now().toString(), depositPaise, rentPaise));
+        LocalDate moveInDate = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        TenantAssignment assignment = assignments.save(new TenantAssignment(house.getHouseCode(), tenantId, moveInDate.toString(), depositPaise, rentPaise));
+        RentRecord rent = rentRecords.save(new RentRecord(assignment.getId(), YearMonth.from(request.dueDate()).toString(), rentPaise, 0, request.dueDate().toString()));
         tenant.activate();
+        notifications.create(tenantId, "RENT_ASSIGNED", "Rent details are ready",
+                "Your monthly rent is ₹" + request.monthlyRent().toPlainString() + " and is due on " + request.dueDate() + ".",
+                "RENT_RECORD", rent.getId());
+        return property();
+    }
+
+    @Transactional
+    public OwnerPropertyDtos.Property updateRent(String houseCode, OwnerPropertyDtos.RentUpdateRequest request) {
+        TenantAssignment assignment = assignments.findFirstByHouseCodeAndStatusOrderByMoveInDateDesc(houseCode, AssignmentStatus.ACTIVE)
+                .orElseThrow(() -> ApiException.notFound("No active tenant assignment was found for this house."));
+        long rentPaise;
+        try {
+            rentPaise = request.monthlyRent().setScale(2, RoundingMode.UNNECESSARY).movePointRight(2).longValueExact();
+        } catch (ArithmeticException exception) {
+            throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_RENT_AMOUNT",
+                    "Monthly rent must be a valid INR amount with at most two decimal places.");
+        }
+
+        List<RentRecord> records = rentRecords.findAllByAssignmentIdOrderByBillingPeriodDesc(assignment.getId());
+        RentRecord pending = records.stream().filter(record -> record.getStatus() == RentStatus.PENDING && record.balancePaise() > 0).findFirst().orElse(null);
+        String now = Instant.now().toString();
+        if (pending != null) {
+            if (payments.existsByRentRecordIdAndStatus(pending.getId(), PaymentStatus.PENDING)) {
+                throw ApiException.conflict("Review the submitted payment proof before changing this rent record.");
+            }
+            pending.updateRent(rentPaise, request.dueDate().toString(), now);
+            rentRecords.save(pending);
+        } else {
+            YearMonth period = YearMonth.from(request.dueDate());
+            if (!records.isEmpty()) {
+                YearMonth latestPeriod = YearMonth.parse(records.get(0).getBillingPeriod());
+                if (!period.isAfter(latestPeriod)) period = latestPeriod.plusMonths(1);
+            }
+            pending = rentRecords.save(new RentRecord(assignment.getId(), period.toString(), rentPaise, 0, request.dueDate().toString()));
+        }
+        assignment.updateMonthlyRent(rentPaise);
+        UserAccount tenant = users.findById(assignment.getTenantUserId()).orElseThrow(() -> ApiException.notFound("Tenant account not found."));
+        notifications.create(tenant.getId(), "RENT_UPDATED", "Rent details updated",
+                "Your monthly rent is now ₹" + request.monthlyRent().toPlainString() + " and is due on " + request.dueDate() + ".",
+                "RENT_RECORD", pending.getId());
         return property();
     }
 

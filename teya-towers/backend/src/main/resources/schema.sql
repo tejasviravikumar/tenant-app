@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   status TEXT NOT NULL CHECK (status IN ('OPEN','IN_PROGRESS','RESOLVED')),
   created_at TEXT NOT NULL
 );
+ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'GENERAL';
 CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
 
 DROP TABLE IF EXISTS password_reset_otps;

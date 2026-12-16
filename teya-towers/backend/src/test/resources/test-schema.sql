@@ -44,5 +44,6 @@ CREATE TABLE support_tickets (
   subject VARCHAR(180) NOT NULL,
   description VARCHAR(4000) NOT NULL,
   status VARCHAR(20) NOT NULL,
-  created_at VARCHAR(40) NOT NULL
+  created_at VARCHAR(40) NOT NULL,
+  category VARCHAR(40) NOT NULL DEFAULT 'GENERAL'
 );

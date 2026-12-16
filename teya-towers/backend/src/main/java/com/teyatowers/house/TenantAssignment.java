@@ -46,6 +46,7 @@ public class TenantAssignment {
     public String getMoveInDate() { return moveInDate; }
     public long getSecurityDepositPaise() { return securityDepositPaise; }
     public long getMonthlyRentPaise() { return monthlyRentPaise; }
+    public void updateMonthlyRent(long value) { monthlyRentPaise = value; }
     public AssignmentStatus getStatus() { return status; }
     public void end(String date) { status = AssignmentStatus.ENDED; effectiveEndDate = date; }
 }
